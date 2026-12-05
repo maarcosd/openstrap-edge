@@ -254,6 +254,8 @@ class IosShortcutSync {
     PairedDevice paired,
     int resetGen,
   ) async {
+    // The engine reads shadow mode from the Prefs cache at each claim.
+    await Prefs.ensureLoaded();
     final engine = createHeadlessSyncEngine(
       paired: paired,
       onCommitted: (count) => task.update(
