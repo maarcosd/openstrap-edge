@@ -47,6 +47,8 @@ import 'high_freq_wake_window.dart';
 import 'legacy_alarm_sync.dart';
 import 'reset_gate.dart';
 import 'paired_device.dart';
+import 'shadow_mode.dart';
+import '../state/prefs.dart';
 import 'sync_policy.dart';
 
 /// Headless mirror of the foreground `AlarmConfirmation` self-heal: an
@@ -273,6 +275,9 @@ BleEngine createHeadlessSyncEngine({
     // foreground service), this engine YIELDS instead of opening a second drain
     // that would double-ACK the same offload and stall the trim cursor.
     isBackgroundDrainer: true,
+    // Callers load Prefs before building this engine (runHeadlessSync and the
+    // shortcut path both await Prefs.ensureLoaded first).
+    shadowMode: shadowModeEnabled,
   );
   bandHost = BandHost(
     resetGeneration: resetGen,
@@ -499,6 +504,14 @@ Future<bool> runHeadlessSync({BandLease? lease}) async {
     final paired = await PairedDevice.load();
     if (paired == null) {
       debugPrint('[bgsync] not paired — nothing to do.');
+      return true;
+    }
+    // This isolate may not have run main(): load the cache before reading
+    // the shadow-mode choice, or an unloaded cache would read as off. A
+    // headless run exists only to drain, and shadow mode never drains.
+    await Prefs.ensureLoaded();
+    if (shadowModeEnabled()) {
+      debugPrint('[bgsync] shadow mode — not starting a drain.');
       return true;
     }
 

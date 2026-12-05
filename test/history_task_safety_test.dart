@@ -177,6 +177,9 @@ class _Rig {
 
   late final BleEngine engine;
 
+  /// Shadow mode, read by the engine at every claim — flip it mid-test.
+  bool shadow = false;
+
   _Rig({
     this.band = BandProfile.gen5,
     bool deepBuffers = false,
@@ -188,6 +191,7 @@ class _Rig {
       log: logs.add,
       onDataStored: onDataStored,
       gen5DeepBuffersEnabled: () => deepBuffers,
+      shadowMode: () => shadow,
     );
     connect();
   }
@@ -1219,6 +1223,66 @@ void main() {
       expect(r.writes.where((c) => c.opcode == Cmd.setFfValue).length, sent,
           reason: 'no flag may land on the replacement link');
       expect(r.drainRequests, isEmpty);
+    });
+  });
+
+  group('shadow mode — never request history, only record another '
+      'client\'s', () {
+    test('INIT sends no drain request and leaves no offload claim', () async {
+      final r = _Rig(band: BandProfile.gen4)..shadow = true;
+      expect(await r.engine.debugStartInitDrain(), isTrue,
+          reason: 'connect setup still succeeds');
+      expect(r.drainRequests, isEmpty);
+      expect(r.engine.offloadActive, isFalse);
+      expect(r.logs.any((l) => l.contains('INIT drain SKIPPED')), isTrue);
+      expect(r.engine.offloadSnapshot['shadow_claims_refused'], 1);
+    });
+
+    test('every in-session refresh path is refused before any write',
+        () async {
+      final r = _Rig(band: BandProfile.gen4)..shadow = true;
+      expect(await r.engine.debugStartHistoricalRefresh(), isFalse);
+      expect(await r.engine.requestForegroundSync(), isFalse);
+      await r.engine.requestHistorySync();
+      await pumpEventQueue();
+      expect(r.drainRequests, isEmpty);
+      expect(r.rangePolls, isEmpty,
+          reason: 'refused at the gate, not after the range poll');
+      expect(r.engine.offloadActive, isFalse);
+    });
+
+    test('gen4: another client\'s transfer is banked tokenless and never '
+        'ACKed, and its COMPLETE re-triggers nothing', () {
+      fakeAsync((async) {
+        final r = _Rig(band: BandProfile.gen4)..shadow = true;
+        r.rx(_historyStart());
+        r.rx(_gen4V24Inner(ts: ts, counter: 2100));
+        r.rx(_gen4V24Inner(ts: ts + 1, counter: 2101));
+        // A claim attempted mid-transfer: shadow refuses it before the
+        // foreign window could arm a retrigger.
+        bool? sent;
+        r.engine.debugStartHistoricalRefresh().then((v) => sent = v);
+        async.elapse(Duration.zero);
+        expect(sent, isFalse);
+        r.rx(_historyEnd(expected: 2, token: 0xE100));
+        r.rx(_historyComplete());
+        async.elapse(const Duration(seconds: 30));
+        expect(r.committedTokens, [null]);
+        expect(r.committedRows, [2]);
+        expect(r.successResults, isEmpty);
+        expect(r.failureResults, isEmpty);
+        expect(r.drainRequests, isEmpty,
+            reason: 'no retrigger after the foreign transfer ends');
+        expect(r.writes, isEmpty, reason: 'nothing answered at all');
+      });
+    });
+
+    test('turning it off lets the next refresh drain again', () async {
+      final r = _Rig(band: BandProfile.gen4)..shadow = true;
+      expect(await r.engine.debugStartHistoricalRefresh(), isFalse);
+      r.shadow = false;
+      expect(await r.engine.debugStartHistoricalRefresh(), isTrue);
+      expect(r.drainRequests, hasLength(1));
     });
   });
 

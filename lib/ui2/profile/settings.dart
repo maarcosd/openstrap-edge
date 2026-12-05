@@ -57,6 +57,7 @@ import 'health_store.dart';
 import 'profile.dart';
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
+import '../../sync/shadow_mode.dart';
 import '../activity/tiles.dart'
     show liveMapOn, setLiveMapOn, setWorkoutMapOn, workoutMapOn;
 
@@ -272,6 +273,26 @@ class _MoreSettingsState extends State<MoreSettings>
     if (mounted) setState(() {});
   }
 
+  /// Shadow mode is read straight off Prefs like the barcode switch; the
+  /// engine reads the same key at each history claim.
+  Future<void> _toggleShadow(BuildContext c) async {
+    final want = !shadowModeEnabled();
+    final messenger = ScaffoldMessenger.of(c);
+    final saved = await setShadowModeEnabled(want);
+    if (!mounted) return;
+    setState(() {});
+    messenger.showSnackBar(SnackBar(
+      content: Text(!saved
+          ? 'That could not be saved — it may be back next time you open the '
+              'app.'
+          : want
+              ? 'Shadow mode on. Keep the WHOOP app installed and let it sync; '
+                  'this app records its transfers.'
+              : 'Shadow mode off. This app syncs the band itself again — '
+                  'uninstall the WHOOP app so the two do not split your data.'),
+    ));
+  }
+
   void _setDev(bool on) {
     Prefs.setBool(Prefs.devMode, on);
     if (on) WearableDisplay.instance.loadDevices().catchError((Object _) {});
@@ -351,6 +372,7 @@ class _MoreSettingsState extends State<MoreSettings>
       sleepHmm: app.sleepHmmStagesEnabled,
       telemetry: app.telemetryConsent,
       barcodeLookup: offLookupAllowed,
+      shadowMode: shadowModeEnabled(),
       // Shown when the build has the feature OR when this install already
       // consented under an older build. A consent that cannot be withdrawn is
       // not consent, and the old `lib/ui` toggle died with that package while
@@ -434,6 +456,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleBarcodeLookup: () => _toggleBarcode(c),
       appLock: AppLock.instance.enabled,
       onToggleAppLock: () => _toggleAppLock(c),
+      onToggleShadowMode: () => _toggleShadow(c),
       onToggleHealthShare: () => _toggleHealthShare(c, app),
       onToggleUpdateChecks: () =>
           app.setUpdateChecksEnabled(!app.updateChecksEnabled),
@@ -908,6 +931,10 @@ class MoreSettingsView extends StatelessWidget {
   final ClockFormat clockFormat;
   final bool phoneSteps, telemetry, barcodeLookup, cycleTracking, appLock;
 
+  /// Shadow mode (sync/shadow_mode.dart): never request history, only record
+  /// the official app's transfers.
+  final bool shadowMode;
+
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
   final bool liveMap;
@@ -1004,6 +1031,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleTelemetry,
       onToggleBarcodeLookup,
       onToggleAppLock,
+      onToggleShadowMode,
       onToggleCycleTracking,
       onToggleWorkoutMap,
       onToggleLiveMap,
@@ -1037,6 +1065,7 @@ class MoreSettingsView extends StatelessWidget {
     this.sleepHmm = false,
     this.telemetry = false,
     this.barcodeLookup = true,
+    this.shadowMode = false,
     this.cycleTracking = false,
     this.workoutMap = false,
     this.liveMap = true,
@@ -1078,6 +1107,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBarcodeLookup,
     this.onToggleAppLock,
     this.appLock = false,
+    this.onToggleShadowMode,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
     this.onToggleLiveMap,
@@ -1476,6 +1506,12 @@ class MoreSettingsView extends StatelessWidget {
                           'Android only for events out. iOS can buzz the band '
                               'but cannot be triggered by it',
                       onTap: onAutomation),
+                  // Fork-local, English only: not in the .arb files.
+                  SetRow(LucideIcons.eye, C.indigo, 'Shadow mode',
+                      sub: 'Never sync the band. Only record the WHOOP app\'s '
+                          'syncs, so both apps get every night',
+                      value: shadowMode ? on : off,
+                      onTap: onToggleShadowMode),
                 ]),
                 // How a non-WHOOP wearable's numbers are drawn. Developer
                 // only while every wearable is (rule R6).
