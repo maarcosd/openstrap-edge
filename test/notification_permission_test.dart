@@ -14,6 +14,9 @@
 //   • invalidatePermissionCache() drops a cached grant too, so a REVOCATION is
 //     noticed. app.dart calls it on every foreground resume.
 
+import 'dart:io';
+
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/notify/notification_service.dart';
@@ -105,6 +108,47 @@ void main() {
     expect(await svc.ensurePermission(), isFalse);
   });
 
+  // The Android request reads the plugin's `mainActivity`, which is null while
+  // the retained engine runs with no Activity (swiped away, or started by
+  // EdgeTrackingService). It threw, presentEvent swallowed it as "not shown",
+  // and every default-prompt emit made in the background was silently lost.
+  PlatformException noActivity() =>
+      PlatformException(code: 'error', message: 'mainActivity is null');
+
+  test('a request that throws for want of an Activity falls back to the live '
+      'OS state — a granted permission still presents', () async {
+    var probes = 0;
+    svc.debugProbePermission = () async {
+      probes++;
+      return true;
+    };
+    svc.debugRequestPermission = () async => throw noActivity();
+
+    expect(await svc.ensurePermission(), isTrue,
+        reason: 'notifications are on in the OS; a headless engine being '
+            'unable to show a dialog is not a denial');
+    expect(await svc.ensurePermission(), isTrue);
+    expect(probes, 1, reason: 'the grant read from the OS is cached');
+  });
+
+  test('a no from that fallback is not cached as the user\'s answer — the '
+      'next foreground call still gets to ask', () async {
+    var attached = false;
+    var prompts = 0;
+    svc.debugProbePermission = () async => false; // never decided yet
+    svc.debugRequestPermission = () async {
+      if (!attached) throw noActivity();
+      prompts++;
+      return true; // the user taps Allow
+    };
+
+    expect(await svc.ensurePermission(), isFalse);
+
+    attached = true; // the user opens the app
+    expect(await svc.ensurePermission(), isTrue);
+    expect(prompts, 1);
+  });
+
   test('allowPrompt:false never prompts, and a not-yet-decided state is not '
       'cached as denied', () async {
     var prompts = 0;
@@ -123,5 +167,26 @@ void main() {
     osEnabled = true;
     expect(await svc.ensurePermission(), isTrue);
     expect(prompts, 1);
+  });
+
+  // flutter_local_notifications' library manifest declares no receivers; the
+  // app must. Without ScheduledNotificationReceiver every zonedSchedule's alarm
+  // broadcast resolved to nothing, so no scheduled reminder (check-in,
+  // medication, weekly lookback, wind-down, water…) ever fired on Android.
+  test('AndroidManifest declares the plugin\'s scheduled-notification '
+      'receivers', () {
+    final manifest =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    for (final cls in const [
+      'ScheduledNotificationReceiver',
+      'ScheduledNotificationBootReceiver',
+    ]) {
+      expect(
+        manifest,
+        matches(RegExp('<receiver[^>]*android:name='
+            '"com\\.dexterous\\.flutterlocalnotifications\\.$cls"')),
+        reason: '$cls missing — scheduled notifications never fire',
+      );
+    }
   });
 }
