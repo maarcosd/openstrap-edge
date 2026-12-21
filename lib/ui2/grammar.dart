@@ -2522,9 +2522,14 @@ Future<bool> confirmRemove(
 /// Contextual sub-navigation inside a domain. Never a bottom tab — the bottom
 /// bar has five destinations and will not grow a sixth.
 /// A single-select row of Material 3 filter chips: outlined at rest, the
-/// selected one filled with `secondaryContainer` and led by a check, so the
+/// selected one filled with `secondaryContainer` in a heavier weight, so the
 /// selection is never carried by colour alone. Scrolls when the row does not
 /// fit.
+///
+/// No leading check and no border in the layout: each chip is exactly as wide
+/// as its label plus padding. A wider selected chip scrolled the Activity row
+/// far enough to put its first chip off screen, where the live guide's walk
+/// back (guide_runner.dart `_tap`) refuses to press what it cannot see.
 class SubTabs extends StatefulWidget {
   final List<String> items;
   final int index;
@@ -2659,10 +2664,16 @@ class _SubTabsState extends State<SubTabs> {
                             duration: motion(c, Motion.base),
                             constraints: BoxConstraints(
                                 minWidth: S.tap, minHeight: chipH),
-                            padding: EdgeInsets.only(
-                                left: on ? S.x2 : S.x4, right: S.x4),
+                            padding: const EdgeInsets.symmetric(horizontal: S.x4),
                             // No `alignment`: it wraps the chip in an Align that
                             // grows it to the full 44 pt row.
+                            // The outline is a foreground: as a decoration's
+                            // border it would add its width to the padding.
+                            foregroundDecoration: off || on
+                                ? null
+                                : BoxDecoration(
+                                    border: Border.all(color: p.line),
+                                    borderRadius: R.rSm),
                             decoration: BoxDecoration(
                               // THREE STATES, THREE LOOKS. A disabled pill used to
                               // compute `on == false` and render exactly like a
@@ -2677,32 +2688,21 @@ class _SubTabsState extends State<SubTabs> {
                                   : on
                                       ? p.scheme.secondaryContainer
                                       : null,
-                              border: off || on ? null : Border.all(color: p.line),
                               borderRadius: R.rSm,
                             ),
-                            child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                              if (on) ...[
-                                Icon(LucideIcons.check,
-                                    size: scale.scale(18),
-                                    color: p.scheme.onSecondaryContainer),
-                                const SizedBox(width: S.x2),
-                              ],
-                              Text(
-                                items[i],
-                                maxLines: 1,
-                                style: F.cap.copyWith(
-                                  color: off
-                                      ? p.ink3
-                                      : on
-                                          ? p.scheme.onSecondaryContainer
-                                          : p.ink2,
-                                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                                ),
+                            child: Text(
+                              items[i],
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: F.cap.copyWith(
+                                color: off
+                                    ? p.ink3
+                                    : on
+                                        ? p.scheme.onSecondaryContainer
+                                        : p.ink2,
+                                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                               ),
-                            ]),
+                            ),
                           ),
                         ),
                       ),
