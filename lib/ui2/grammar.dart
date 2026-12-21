@@ -2923,17 +2923,22 @@ class _SubTabsState extends State<SubTabs> {
                                       : null,
                               borderRadius: R.rSm,
                             ),
-                            child: Text(
-                              items[i],
-                              maxLines: 1,
-                              textAlign: TextAlign.center,
-                              style: F.cap.copyWith(
-                                color: off
-                                    ? p.ink3
-                                    : on
-                                        ? p.scheme.onSecondaryContainer
-                                        : p.ink2,
-                                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                            // Sized to the label, so it centres it in the 32 pt
+                            // minimum without widening the chip.
+                            child: Center(
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: Text(
+                                items[i],
+                                maxLines: 1,
+                                style: F.cap.copyWith(
+                                  color: off
+                                      ? p.ink3
+                                      : on
+                                          ? p.scheme.onSecondaryContainer
+                                          : p.ink2,
+                                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                                ),
                               ),
                             ),
                           ),
