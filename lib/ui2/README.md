@@ -324,7 +324,7 @@ Each is an M3 component:
 | Component | M3 | Colours |
 |---|---|---|
 | `Surface` | elevated card, 12 pt corner | `card`, level-1 shadow |
-| `SubTabs` | filter chips, 32 pt in a 44 pt row | selected `secondaryContainer` with a check; rest outlined |
+| `SubTabs` | filter chips, 32 pt in a 44 pt row | selected `secondaryContainer`, heavier weight; rest outlined. No leading check: chips keep the old pill widths, so the guide can still reach a parked row's first chip |
 | `BigButton` | filled button (stadium); `soft` = tonal | `primary` / `secondaryContainer`; `color: C.red` = the `error` pair; no `onTap` = `card2`/`ink3` |
 | `NavBar` | small top app bar | back arrow, title-large, leading-aligned |
 | `Pill` | chip shape (8 pt) | keeps its accent: a status colour is information |
