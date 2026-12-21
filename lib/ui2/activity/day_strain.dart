@@ -374,8 +374,11 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
     const axis = AxisSpec(min: 0, max: 21, ticks: 4, format: axisInt);
     final drawn = d.curve.where((v) => v != null).length;
     return [
-      Surface(
-        child: Column(children: [
+      // The screen's answer on its hero card, coloured from the hero's scheme.
+      HeroSurface(
+        child: Builder(builder: (c) {
+          final p = P.of(c);
+          return Column(children: [
           ChartFrame(
             title: l?.dayStrainChartTitle ?? 'Strain through the day',
             unit: '0–21',
@@ -413,7 +416,8 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
                 ),
             ]),
           ],
-        ]),
+        ]);
+        }),
       ),
       if (d.coveragePct != null && d.coveragePct! < _lowCoveragePct)
         Padding(

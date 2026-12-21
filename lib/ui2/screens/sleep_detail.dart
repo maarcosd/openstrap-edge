@@ -868,7 +868,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ...dayNavRow(_day ?? d.day, d.days, _goDay),
 
       // ── 1 · THE ANSWER ──
-      _answer(c, p, d, n),
+      // The screen's answer, on its hero card: everything inside is coloured
+      // from the hero's own scheme, so it is solved against the tint.
+      HeroSurface(
+          child: Builder(builder: (c) => _answer(c, P.of(c), d, n))),
 
       // ── 2 · THE NIGHT ITSELF ──
       const SizedBox(height: S.x3),
@@ -966,8 +969,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final watched = (inBed == null || unobserved == null || unobserved <= 0)
         ? null
         : math.max(0, inBed - unobserved);
-    return Surface(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(hm(tst), style: F.n48.copyWith(color: p.ink)),
         const SizedBox(height: S.x1),
         Text(l?.sleepDetailTotalSleep ?? 'Total sleep',
@@ -1016,8 +1018,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ],
-      ]),
-    );
+      ]);
   }
 
   /// Where this night's window came from, and the user's say over it.

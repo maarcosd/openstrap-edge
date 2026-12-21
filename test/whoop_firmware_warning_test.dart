@@ -53,10 +53,12 @@ void main() {
         findsOneWidget,
       );
       expect(t.getTopLeft(warning).dy, lessThan(150));
-      await t.ensureVisible(find.byType(TextField));
+      // Under the large-title app bar the field starts below the fold.
+      final search = find.byType(TextField, skipOffstage: false);
+      await t.ensureVisible(search);
       expect(
         t.getTopLeft(warning).dy,
-        lessThan(t.getTopLeft(find.byType(TextField)).dy),
+        lessThan(t.getTopLeft(search).dy),
       );
       expect(t.takeException(), isNull);
     });

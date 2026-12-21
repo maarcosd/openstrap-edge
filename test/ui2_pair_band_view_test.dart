@@ -66,7 +66,7 @@ void main() {
         );
 
     testWidgets('title, subtitle, and one row per device with what it sends', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       expect(find.text('Set up'), findsOneWidget);
       expect(find.byKey(const ValueKey('pair-band-title')), findsOneWidget);
       expect(find.text('Pair your band'), findsOneWidget);
@@ -86,7 +86,7 @@ void main() {
 
     testWidgets('the WHOOP description is not shown under other devices', (t) async {
       await pumpPair(t, view(entries: [kWhoopGen5, kOura, kColmi]),
-          size: const Size(412, 2400));
+          size: const Size(412, 3200));
       const line = 'Sleep, recovery, strain, heart rate and more';
       expect(find.descendant(of: _row(kWhoopGen5), matching: find.text(line)),
           findsOneWidget);
@@ -99,13 +99,13 @@ void main() {
     });
 
     testWidgets('says plainly that only WHOOP is the main band', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       expect(find.byKey(const ValueKey('main-band-whoop-only-note')), findsOneWidget);
       expect(find.text('Main band: WHOOP 4.0 or WHOOP 5.0/MG only. Other devices can be added as additional devices.'), findsOneWidget);
     });
 
     testWidgets('each row carries the Every day chip', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       for (final e in firstRunBandEntries()) {
         expect(find.descendant(of: _row(e), matching: find.text('Every day')), findsOneWidget,
             reason: e.id);
@@ -115,7 +115,7 @@ void main() {
     });
 
     testWidgets('never says what a band would NOT send, nor primary/secondary/tier', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       for (final w in ['Doesn’t send', 'primary', 'Primary', 'secondary', 'Secondary', 'Tier', 'Experimental']) {
         expect(find.textContaining(w), findsNothing, reason: w);
       }
@@ -124,7 +124,7 @@ void main() {
     testWidgets('pills show only the groups in the list; Rings narrows it', (t) async {
       // The view works for any list; the first run itself offers WHOOP only.
       final all = [kWhoopGen5, kOura, kColmi, kUltrahuman, kMiBand234, kPebble];
-      await pumpPair(t, view(entries: all), size: const Size(412, 2400));
+      await pumpPair(t, view(entries: all), size: const Size(412, 3200));
       for (final k in ['All', 'WHOOP', 'Rings', 'Watches']) {
         expect(find.text(k), findsOneWidget, reason: k);
       }
@@ -155,13 +155,13 @@ void main() {
 
     testWidgets('tapping a row picks that device', (t) async {
       final picked = <String>[];
-      await pumpPair(t, view(onPick: (e) => picked.add(e.id)), size: const Size(412, 2400));
+      await pumpPair(t, view(onPick: (e) => picked.add(e.id)), size: const Size(412, 3200));
       await t.tap(_row(kWhoopGen5));
       expect(picked, ['gen5']);
     });
 
     testWidgets('the strap-only link opens the strap sheet', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       await t.tap(find.text('I only have a heart-rate strap'));
       await t.pumpAndSettle();
       expect(find.text('This is a heart-rate sensor'), findsOneWidget);
@@ -172,7 +172,7 @@ void main() {
 
     testWidgets('Go back closes the sheet and pairs nothing', (t) async {
       var confirmed = 0;
-      await pumpPair(t, view(onStrap: () => confirmed++), size: const Size(412, 2400));
+      await pumpPair(t, view(onStrap: () => confirmed++), size: const Size(412, 3200));
       await t.tap(find.text('I only have a heart-rate strap'));
       await t.pumpAndSettle();
       await t.tap(find.text('Go back'));
@@ -183,7 +183,7 @@ void main() {
 
     testWidgets('Pair closes the sheet and carries on (strapOnlyConfirmed)', (t) async {
       var confirmed = 0;
-      await pumpPair(t, view(onStrap: () => confirmed++), size: const Size(412, 2400));
+      await pumpPair(t, view(onStrap: () => confirmed++), size: const Size(412, 3200));
       await t.tap(find.text('I only have a heart-rate strap'));
       await t.pumpAndSettle();
       await t.tap(find.text('Pair Bluetooth heart rate sensor'));
@@ -193,7 +193,7 @@ void main() {
     });
 
     testWidgets('there is no “I can’t pair my band” button, and no dialog anywhere', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       expect(find.text('I can’t pair my band'), findsNothing);
       await t.tap(_row(kWhoopGen5));
       await t.pumpAndSettle();
@@ -203,7 +203,7 @@ void main() {
 
     testWidgets('the Trouble connecting card is always there, with a link per WHOOP and Discord', (t) async {
       final links = _Links();
-      await pumpPair(t, view(links: links), size: const Size(412, 2400));
+      await pumpPair(t, view(links: links), size: const Size(412, 3200));
       expect(find.byKey(const ValueKey('trouble-connecting')), findsOneWidget);
       expect(find.text('Trouble connecting?'), findsOneWidget);
       for (final e in firstRunBandEntries()) {
@@ -215,7 +215,7 @@ void main() {
 
     testWidgets('the card stays, unchanged, after trying a device; its links open each model’s page', (t) async {
       final links = _Links();
-      await pumpPair(t, view(links: links), size: const Size(412, 2400));
+      await pumpPair(t, view(links: links), size: const Size(412, 3200));
       await t.tap(_row(kWhoopGen5));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('trouble-connecting')), findsOneWidget);
@@ -225,10 +225,10 @@ void main() {
     });
 
     testWidgets('Skip for now shows only when there is something to skip', (t) async {
-      await pumpPair(t, view(), size: const Size(412, 2400));
+      await pumpPair(t, view(), size: const Size(412, 3200));
       expect(find.text('Skip for now'), findsNothing);
       var skipped = 0;
-      await pumpPair(t, view(onSkip: () => skipped++), size: const Size(412, 2400));
+      await pumpPair(t, view(onSkip: () => skipped++), size: const Size(412, 3200));
       // The first-run help and comparison chips can put Skip below the fold.
       await t.ensureVisible(find.text('Skip for now'));
       await t.pumpAndSettle();
@@ -238,13 +238,13 @@ void main() {
 
     testWidgets('the back chevron goes where the first run says', (t) async {
       var back = 0;
-      await pumpPair(t, view(onBack: () => back++), size: const Size(412, 2400));
+      await pumpPair(t, view(onBack: () => back++), size: const Size(412, 3200));
       await t.tap(find.byIcon(LucideIcons.arrowLeft));
       expect(back, 1);
     });
 
     testWidgets('a problem is said in a card', (t) async {
-      await pumpPair(t, view(problem: 'Bluetooth is off.'), size: const Size(412, 2400));
+      await pumpPair(t, view(problem: 'Bluetooth is off.'), size: const Size(412, 3200));
       expect(find.text('Bluetooth is off.'), findsOneWidget);
       // The card is under it, not instead of it.
       expect(find.byKey(const ValueKey('trouble-connecting')), findsOneWidget);

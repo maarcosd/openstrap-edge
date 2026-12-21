@@ -100,7 +100,10 @@ void main() { group('R5-1a a target under the top chrome is out of view', () {
     // NavBar's title and back arrow were dimmed. Chrome is never dimmed (P4), whatever is scrolled under it.
     // catches: a unit whose visible box reaches into the bar, or a plan that dims what the bar holds.
     testWidgets('R5-4f: with the target scrolled under the NavBar, the NavBar is not dimmed', (t) async {
-      final controller = ScrollController(); addTearDown(controller.dispose); await _arrive(t, (taps) => _ListPage(taps, controller)); final bar = t.getRect(find.byType(NavBar));
+      final controller = ScrollController(); addTearDown(controller.dispose); await _arrive(t, (taps) => _ListPage(taps, controller));
+      // The medium app bar folds as soon as the page scrolls: fold it first, so the rect measured is the bar the target slides under.
+      controller.position.jumpTo(controller.position.pixels + 1); await t.pump(); await t.pump(const Duration(milliseconds: 400));
+      final bar = t.getRect(find.byType(NavBar));
       controller.position.jumpTo(controller.position.pixels + t.getRect(find.byKey(stageFinish)).bottom - (bar.bottom - 2)); await t.pump();
       await t.pump(); await t.pump(const Duration(milliseconds: 100)); final overlay = t.state<LiveGuideOverlayState>(find.byType(LiveGuideOverlay));
       expect(overlay.paintedShapes.where((s) => s.rect.overlaps(bar.deflate(1))), isEmpty, reason: 'a dim or placeholder shape reaches into the NavBar');
@@ -171,7 +174,9 @@ void main() { group('R5-1a a target under the top chrome is out of view', () {
     final indicatorHand = find.descendant(of: _indicator, matching: find.byIcon(LucideIcons.hand));
     final indicatorChevron = find.descendant(of: _indicator, matching: find.byKey(_chevronKey)); for (final below in [true, false]) {
       testWidgets('R5-2: with the target ${below ? 'below' : 'above'} the hand nudges ${below ? 'down' : 'up'} and the chevron is still', (t) async {
-        final position = await arriveFar(t); position.jumpTo(below ? 0 : position.maxScrollExtent); await t.pump(); await t.pump(); expect(_indicator, findsOneWidget);
+        final position = await arriveFar(t); position.jumpTo(below ? 0 : position.maxScrollExtent); await t.pump(); await t.pump();
+        // Back at the top the medium app bar unfolds and the viewport moves with it; let that settle so only the nudge is traced.
+        await t.pump(const Duration(milliseconds: 400)); expect(_indicator, findsOneWidget);
         expect(find.descendant(of: _indicator, matching: find.byIcon(below ? LucideIcons.chevronDown : LucideIcons.chevronUp)), findsOneWidget);
         final hand = await trace(t, indicatorHand); final chevron = await trace(t, indicatorChevron); final counts = <double, int>{};
         for (final y in hand) { counts.update((y * 10).round() / 10, (n) => n + 1, ifAbsent: () => 1); }

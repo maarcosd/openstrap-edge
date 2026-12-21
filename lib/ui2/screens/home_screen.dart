@@ -984,8 +984,8 @@ class RingTrio extends StatelessWidget {
       ],
     ];
 
-    return Surface(
-      elevation: 2,
+    // The screen's answer, so the screen's one hero card.
+    return HeroSurface(
       child: Column(children: [
         // Rows replace columns by locale, text scale and width only, never by
         // the day's data: an empty card and a loaded one are the same layout.
@@ -2525,11 +2525,12 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                     d.name == null || d.name!.isEmpty
                         ? g.word
                         : '${g.word}, ${d.name}',
-                    style: F.t2.copyWith(color: p.ink),
+                    // The page's large title: the greeting IS Today's.
+                    style: F.t1.copyWith(color: p.ink),
                   ),
                 ),
                 const SizedBox(width: S.x2),
-                Icon(g.icon, size: 17, color: p.on(g.color)),
+                Icon(g.icon, size: 22, color: p.on(g.color)),
               ]),
               const SizedBox(height: 2),
               Text(prettyDay(d.dayId, l), style: F.cap.copyWith(color: p.ink3)),
@@ -3043,9 +3044,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             ]),
           );
 
-    return Column(children: [
-      planBody,
-      const SizedBox(height: S.x3),
+    // One connected group: the plan, then the door to the summary of it.
+    return SurfaceGroup([
+      if (planBody is! SizedBox) planBody,
       _briefingDoor(c, d),
     ]);
   }

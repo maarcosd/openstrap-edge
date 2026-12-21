@@ -25,7 +25,9 @@ Future<void> _mount(WidgetTester tester, CoachConfig config) async {
   await tester.pumpAndSettle();
 }
 
-Finder get _apiField => find.byType(DropdownButton<CoachApi>);
+// It can sit below the fold under the large-title app bar.
+Finder get _apiField =>
+    find.byType(DropdownButton<CoachApi>, skipOffstage: false);
 
 CoachApi? _selectedApi(WidgetTester tester) =>
     tester.widget<DropdownButton<CoachApi>>(_apiField).value;
