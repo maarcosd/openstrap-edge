@@ -830,14 +830,13 @@ class _MetricDetailState extends State<MetricDetail> {
             'You have ${d.daysAvailable}.';
   }
 
-  Widget _ranges(BuildContext c, MetricData d, Color color) {
+  Widget _ranges(BuildContext c, MetricData d) {
     final p = P.of(c);
     final n = _offered(d);
     final note = _lockedNote(c, d);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SubTabs(_labelsOf(c).sublist(0, n), _range.clamp(0, n - 1),
-          (i) => setState(() => (_range = i, _pick = null, _device = null)),
-          color: color),
+          (i) => setState(() => (_range = i, _pick = null, _device = null))),
       if (note != null) ...[
         const SizedBox(height: S.x2),
         Text(note, style: F.over.copyWith(color: p.ink3)),
@@ -985,7 +984,7 @@ class _MetricDetailState extends State<MetricDetail> {
           },
         ),
       ] else if (vals.isEmpty) ...[
-        _ranges(c, d, spec.color),
+        _ranges(c, d),
         const SizedBox(height: S.x5),
         if (_loading)
           const Center(child: CircularProgressIndicator())
@@ -1042,7 +1041,7 @@ class _MetricDetailState extends State<MetricDetail> {
         const SizedBox(height: S.x5),
         if (!_failed) investigateRow(c, () => go(c, Investigate(widget.metricKey))),
       ] else ...[
-        _ranges(c, d, spec.color),
+        _ranges(c, d),
         const SizedBox(height: S.x5),
         _hero(c, spec, all, series, vals, win, d.wear, d.algoBreaks, d),
         // Today's count against the goal set on this screen's own edit
@@ -1350,7 +1349,6 @@ class _MetricDetailState extends State<MetricDetail> {
             options: d.sources,
             selected: _device,
             onSelect: (id) => setState(() => _device = id),
-            color: spec.color,
           ),
           const SizedBox(height: S.x2),
           Row(children: [

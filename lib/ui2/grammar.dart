@@ -52,9 +52,17 @@ import 'skeleton/guide_plot.dart' show GuideDecoration;
 
 /// ── PRESSABLE ── the only gesture primitive in lib/ui2 ────────────────────
 ///
-/// Guarantees a 44 pt minimum hit area regardless of how small the visual is,
-/// and gates its own press feedback through [motion]. Everything tappable in
-/// this library — cards, links, tabs, buttons — is built on it.
+/// Guarantees a 44 pt minimum hit area regardless of how small the visual is.
+/// Everything tappable in this library — cards, links, tabs, buttons — is
+/// built on it.
+///
+/// Press feedback is Material 3's: a pressed state layer (the content colour
+/// at 10%) and the theme's ink splash — sparkle on Android, ripple elsewhere —
+/// clipped to [radius]. The splash is motion, so it goes through the same gate
+/// as everything else and Reduce Motion keeps only the state layer. The ink is
+/// drawn on a transparent `Material` laid OVER the child rather than under it:
+/// these visuals paint their own opaque containers, which would hide ink
+/// drawn beneath them.
 class Pressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -62,6 +70,15 @@ class Pressable extends StatefulWidget {
   /// Screen-reader label. Required for anything whose child is not plain text
   /// (an icon-only control), optional otherwise.
   final String? semanticLabel;
+
+  /// The visual's own corners, which the state layer, the splash and the focus
+  /// ring follow. A card passes the card's, a button the stadium.
+  final BorderRadius radius;
+
+  /// Where the visual sits inside the hit box, when it is smaller than it: a
+  /// 32 pt chip in a 44 pt row. The state layer and splash stay on the visual,
+  /// as Material's do; the hit box and focus ring keep the whole target.
+  final EdgeInsets inkInset;
 
   // There is no `expand: false`. It used to exist, documented as "the hit area
   // is still expanded via the parent's slop" — no such mechanism was ever in
@@ -76,6 +93,8 @@ class Pressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.semanticLabel,
+    this.radius = R.rMd,
+    this.inkInset = EdgeInsets.zero,
   });
 
   @override
@@ -86,11 +105,67 @@ class _PressableState extends State<Pressable> {
   bool _down = false;
   bool _focused = false;
 
-  // A null onTap unmounts the focus detector, which never reports the loss.
+  /// A context under the overlay `Material`, which owns the ink.
+  BuildContext? _ink;
+  InteractiveInkFeature? _splash;
+
+  // A null onTap unmounts the focus detector, which never reports the loss,
+  // and the ink layer, whose Material must not outlive a running splash.
   @override
   void didUpdateWidget(Pressable old) {
     super.didUpdateWidget(old);
-    if (widget.onTap == null) _focused = false;
+    if (widget.onTap == null) {
+      _focused = false;
+      _dropSplash();
+      _ink = null;
+    }
+  }
+
+  // Not dispose(): children are unmounted before their parent's dispose, so the
+  // Material whose ticker drives the splash would already be gone. Deactivation
+  // runs parent-first — InkWell drops its splashes here for the same reason.
+  @override
+  void deactivate() {
+    _dropSplash();
+    super.deactivate();
+  }
+
+  void _dropSplash() {
+    _splash?.dispose();
+    _splash = null;
+  }
+
+  void _press(TapDownDetails d) {
+    setState(() => _down = true);
+    final ink = _ink;
+    final box = ink?.findRenderObject();
+    final controller = ink == null ? null : Material.maybeOf(ink);
+    if (!Motion.enabled(context) ||
+        controller == null ||
+        box is! RenderBox ||
+        !box.hasSize) {
+      return;
+    }
+    _dropSplash();
+    InteractiveInkFeature? splash;
+    splash = Theme.of(context).splashFactory.create(
+      controller: controller,
+      referenceBox: box,
+      position: box.globalToLocal(d.globalPosition),
+      color: P.of(context).ink.withValues(alpha: .10),
+      containedInkWell: true,
+      borderRadius: widget.radius,
+      textDirection: Directionality.of(context),
+      onRemoved: () {
+        if (identical(_splash, splash)) _splash = null;
+      },
+    );
+    _splash = splash;
+  }
+
+  void _release({required bool tapped}) {
+    if (mounted) setState(() => _down = false);
+    tapped ? _splash?.confirm() : _splash?.cancel();
   }
 
   // The guide run (guides/guide_dim.dart) paints its dim or skeleton INSIDE the
@@ -137,7 +212,7 @@ class _PressableState extends State<Pressable> {
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
-            borderRadius: R.rMd,
+            borderRadius: widget.radius,
             border: _focused
                 ? Border.all(color: P.of(c).ink, width: 2)
                 : null,
@@ -145,13 +220,38 @@ class _PressableState extends State<Pressable> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            onTapDown: (_) => setState(() => _down = true),
-            onTapUp: (_) => setState(() => _down = false),
-            onTapCancel: () => setState(() => _down = false),
-            child: AnimatedScale(
-              scale: _down ? .975 : 1,
-              duration: motion(c, Motion.fast),
-              child: out,
+            onTapDown: _press,
+            onTapUp: (_) => _release(tapped: true),
+            onTapCancel: () => _release(tapped: false),
+            // passthrough: the child keeps exactly the constraints it had
+            // before the ink layer existed (a tab's tight width included).
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                out,
+                Positioned.fill(
+                  left: widget.inkInset.left,
+                  top: widget.inkInset.top,
+                  right: widget.inkInset.right,
+                  bottom: widget.inkInset.bottom,
+                  child: IgnorePointer(
+                    // The pressed state layer, with the ink drawn over it.
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: widget.radius,
+                        color: _down ? P.of(c).ink.withValues(alpha: .10) : null,
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Builder(builder: (ink) {
+                          _ink = ink;
+                          return const SizedBox.expand();
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -705,7 +805,9 @@ class ChartPanel extends StatelessWidget {
   }
 }
 
-/// The base card surface. Elevation, not outline.
+/// The base card surface: a Material 3 elevated card — `surfaceContainerLow`
+/// (through [P.card]), the medium corner, a level-1 shadow. Elevation, not
+/// outline.
 class Surface extends StatelessWidget {
   final Widget child;
   final EdgeInsets pad;
@@ -732,12 +834,13 @@ class Surface extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel: semanticLabel,
+      radius: R.rMd,
       child: GuideUnitMark(component: c, child: Container(
         width: double.infinity,
         padding: pad,
         decoration: BoxDecoration(
           color: color ?? p.card,
-          borderRadius: R.rLg,
+          borderRadius: R.rMd,
           boxShadow: p.el(elevation),
         ),
         child: child,
@@ -812,12 +915,14 @@ class Section extends StatelessWidget {
                 Flexible(
                   child: Pressable(
                     onTap: onAction,
+                    radius: R.rPill,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: S.x2),
+                      // An M3 text button: `primary` ink, no container.
                       child: Text(
                         action!,
                         style: F.cap.copyWith(
-                          color: p.on(C.blue),
+                          color: p.scheme.primary,
                           fontWeight: FontWeight.w600,
                         ),
                         maxLines: 1,
@@ -1403,12 +1508,14 @@ class ActionCard extends StatelessWidget {
     // The CTA is never Flexible: it is a button label, and a clipped one reads
     // as a different word. Below the restack point it wins the row against the
     // title, which is the right loser; above it, it takes its own line.
+    // A small M3 filled button; the accent stays on the icon tile.
+    final (fill, ink) = _buttonRoles(p, color);
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-      decoration: BoxDecoration(color: p.fill(color), borderRadius: R.rSm),
+      decoration: BoxDecoration(color: fill, borderRadius: R.rPill),
       child: Text(
         cta,
-        style: F.cap.copyWith(color: p.inkOnFill, fontWeight: FontWeight.w600),
+        style: F.cap.copyWith(color: ink, fontWeight: FontWeight.w600),
       ),
     );
     final head = Row(
@@ -2414,11 +2521,14 @@ Future<bool> confirmRemove(
 
 /// Contextual sub-navigation inside a domain. Never a bottom tab — the bottom
 /// bar has five destinations and will not grow a sixth.
+/// A single-select row of Material 3 filter chips: outlined at rest, the
+/// selected one filled with `secondaryContainer` and led by a check, so the
+/// selection is never carried by colour alone. Scrolls when the row does not
+/// fit.
 class SubTabs extends StatefulWidget {
   final List<String> items;
   final int index;
   final ValueChanged<int> onTap;
-  final Color color;
 
   /// Indices that are shown but not tappable — a device that physically cannot
   /// supply this metric (final-plan §6.3). Drawn, because an option that
@@ -2431,7 +2541,6 @@ class SubTabs extends StatefulWidget {
     this.index,
     this.onTap, {
     super.key,
-    this.color = C.green,
     this.disabled = const {},
   });
 
@@ -2500,9 +2609,11 @@ class _SubTabsState extends State<SubTabs> {
     final items = widget.items;
     final index = widget.index;
     final disabled = widget.disabled;
-    final color = widget.color;
+    final scale = MediaQuery.textScalerOf(c);
+    // The M3 chip is 32 pt in a row that keeps the 44 pt target.
+    final rowH = scale.scale(S.tap), chipH = scale.scale(S.x8);
     return SizedBox(
-      height: MediaQuery.textScalerOf(c).scale(S.tap),
+      height: rowH,
       // The fifth tab is off the edge on every phone we ship to — at 360 pt
       // it is entirely off-screen in both tab sets, and above 1.0x text every
       // set overflows even a 430 pt screen. ScrollHint draws nothing at all
@@ -2539,34 +2650,61 @@ class _SubTabsState extends State<SubTabs> {
                                 )?.supplementUnavailable(items[i]) ??
                                 '${items[i]}, unavailable')
                           : null,
-                      child: AnimatedContainer(
-                        duration: motion(c, Motion.base),
-                        constraints: const BoxConstraints(minWidth: S.tap),
-                        padding: const EdgeInsets.symmetric(horizontal: S.x4),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          // THREE STATES, THREE LOOKS. A disabled pill used to compute
-                          // `on == false` and render exactly like a selectable-but-
-                          // unselected one — transparent, same ink — so the user
-                          // tapped it and nothing happened. An inert `card2` slot
-                          // reads as filled-but-dead against both the accent wash of
-                          // the active pill and the empty ground of a live one, and
-                          // `ink3` is solved for 4.5:1 ON `card2` (see theme.dart), so
-                          // this cue costs no contrast the way dimming would.
-                  color: off
-                      ? p.card2
-                      : on
-                          ? p.wash(color)
-                          : const Color(0x00000000),
-                  borderRadius: R.rPill,
-                ),
-                child: Text(
-                  items[i],
-                  style: F.cap.copyWith(
-                    color: on ? p.on(color) : p.ink3,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
+                      radius: R.rSm,
+                      inkInset: EdgeInsets.symmetric(vertical: (rowH - chipH) / 2),
+                      child: SizedBox(
+                        height: rowH,
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: motion(c, Motion.base),
+                            constraints: BoxConstraints(
+                                minWidth: S.tap, minHeight: chipH),
+                            padding: EdgeInsets.only(
+                                left: on ? S.x2 : S.x4, right: S.x4),
+                            // No `alignment`: it wraps the chip in an Align that
+                            // grows it to the full 44 pt row.
+                            decoration: BoxDecoration(
+                              // THREE STATES, THREE LOOKS. A disabled pill used to
+                              // compute `on == false` and render exactly like a
+                              // selectable-but-unselected one, so the user tapped it
+                              // and nothing happened. An inert `card2` slot reads as
+                              // filled-but-dead against both the filled selected chip
+                              // and the outlined live one, and `ink3` is solved for
+                              // 4.5:1 ON `card2` (see theme.dart), so this cue costs
+                              // no contrast the way M3's 38% dimming would.
+                              color: off
+                                  ? p.card2
+                                  : on
+                                      ? p.scheme.secondaryContainer
+                                      : null,
+                              border: off || on ? null : Border.all(color: p.line),
+                              borderRadius: R.rSm,
+                            ),
+                            child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                              if (on) ...[
+                                Icon(LucideIcons.check,
+                                    size: scale.scale(18),
+                                    color: p.scheme.onSecondaryContainer),
+                                const SizedBox(width: S.x2),
+                              ],
+                              Text(
+                                items[i],
+                                maxLines: 1,
+                                style: F.cap.copyWith(
+                                  color: off
+                                      ? p.ink3
+                                      : on
+                                          ? p.scheme.onSecondaryContainer
+                                          : p.ink2,
+                                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
                       ),
                       ),
                     );
@@ -2608,7 +2746,9 @@ class ScreenTitle extends StatelessWidget {
   }
 }
 
-/// A small labelled chip. Status, tag, category.
+/// A small labelled chip. Status, tag, category. Shaped like a Material 3
+/// chip (the small corner) but keeps its accent: a status colour is
+/// information, not chrome.
 class Pill extends StatelessWidget {
   final String text;
   final Color color;
@@ -2622,7 +2762,7 @@ class Pill extends StatelessWidget {
     final ink = p.on(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: 5),
-      decoration: BoxDecoration(color: p.wash(color), borderRadius: R.rPill),
+      decoration: BoxDecoration(color: p.wash(color), borderRadius: R.rSm),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2644,10 +2784,31 @@ class Pill extends StatelessWidget {
   }
 }
 
-/// The primary commitment button. [soft] is the secondary form.
+/// A Material 3 button's (container, label) roles: `primary` filled,
+/// `secondaryContainer` tonal, and the `error` pair for [C.red], the one
+/// accent that changes a button — it marks a destructive action.
+(Color, Color) _buttonRoles(P p, Color color, {bool soft = false}) {
+  final s = p.scheme;
+  return switch ((color == C.red, soft)) {
+    (true, false) => (s.error, s.onError),
+    (true, true) => (s.errorContainer, s.onErrorContainer),
+    (false, false) => (s.primary, s.onPrimary),
+    (false, true) => (s.secondaryContainer, s.onSecondaryContainer),
+  };
+}
+
+/// The primary commitment button: a Material 3 filled button (the stadium,
+/// `primary` under `onPrimary`). [soft] is the tonal form
+/// (`secondaryContainer`). With no [onTap] it is the disabled form, in the
+/// `card2`/`ink3` pair that still clears 4.5:1 rather than a dimmed label.
 class BigButton extends StatelessWidget {
   final String label;
   final IconData? icon;
+
+  /// Only [C.red] changes the button: it is the destructive form, drawn in the
+  /// scheme's `error` roles. Any other accent draws Material You's primary —
+  /// a button is chrome, and chrome takes the user's colours; the accent
+  /// stays with the data it identifies.
   final Color color;
   final bool soft;
 
@@ -2668,10 +2829,12 @@ class BigButton extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final ink = soft ? p.on(color) : p.inkOnFill;
+    final (fill, ink) =
+        onTap == null ? (p.card2, p.ink3) : _buttonRoles(p, color, soft: soft);
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
+      radius: R.rPill,
       child: Container(
         // A minimum, never a fixed height — at accessibility text sizes the
         // label is taller than 52 and a fixed box would clip it.
@@ -2679,11 +2842,7 @@ class BigButton extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: soft ? p.wash(color) : p.fill(color),
-          borderRadius: R.rMd,
-          boxShadow: soft ? null : p.el(2),
-        ),
+        decoration: BoxDecoration(color: fill, borderRadius: R.rPill),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -3262,7 +3421,8 @@ class NoData extends StatelessWidget {
   }
 }
 
-/// The pushed-screen header. Back → title → one optional action.
+/// The pushed-screen header, a Material 3 small top app bar: back arrow →
+/// title (title-large, leading-aligned) → one optional action.
 class NavBar extends StatelessWidget {
   final String title;
   final String sub;
@@ -3287,21 +3447,24 @@ class NavBar extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 52),
+      constraints: const BoxConstraints(minHeight: S.x16),
       child: Row(
         children: [
           Pressable(
             onTap: onBack ?? () => Navigator.maybePop(c),
             semanticLabel: AppLocalizations.of(c)?.supplementNavBack ?? 'Back',
-            child: Icon(LucideIcons.chevronLeft, size: 24, color: p.ink),
+            radius: R.rPill,
+            child: Icon(LucideIcons.arrowLeft, size: 24, color: p.ink),
           ),
+          const SizedBox(width: S.x2),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: F.head.copyWith(color: p.ink),
+                  style: F.t2.copyWith(color: p.ink),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
