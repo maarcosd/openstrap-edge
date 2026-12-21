@@ -2220,17 +2220,27 @@ List<Widget> dayNavRow(
 /// A plain door onto another screen. Deliberately quiet: a doorway is not a
 /// card, and a metric screen that grows a second loud card stops having a
 /// headline.
+///
+/// An M3 Expressive list item: the icon in a tonal cookie, the card corner —
+/// or its slot's when the doors on a screen sit in a [SurfaceGroup], which is
+/// why the shape is read from the row's own context and not the caller's.
 Widget detailLinkRow(BuildContext c, IconData icon, String title, String sub,
+        VoidCallback onTap) =>
+    Builder(builder: (c) => _detailLinkRow(c, icon, title, sub, onTap));
+
+Widget _detailLinkRow(BuildContext c, IconData icon, String title, String sub,
     VoidCallback onTap) {
   final p = P.of(c);
+  final radius = SurfaceGroup.radiusOf(c);
   return Pressable(
     onTap: onTap,
     semanticLabel: '$title: $sub',
+    radius: radius,
     child: Container(
-      padding: const EdgeInsets.all(S.x4),
-      decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
+      padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+      decoration: BoxDecoration(color: p.card2, borderRadius: radius),
       child: Row(children: [
-        Icon(icon, size: 17, color: p.ink3),
+        ShapeIcon(icon),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

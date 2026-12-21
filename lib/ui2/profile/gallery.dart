@@ -398,6 +398,33 @@ Map<String, Widget> componentCases() => {
         onSelect: (_) {},
       ),
       'nav_bar': const NavBar('Last night', sub: 'MON 14 AUG'),
+      // A connected group: three cards, outer corners round, inner ones cut.
+      'surface_group': const SurfaceGroup([
+        StatusCard('No HRV', 'Read only from sleep, and no night was scored.'),
+        StatusCard('No sleep', 'No sleep period long enough to score.'),
+        StatusCard('No stress', 'Read from the night, and no night was scored.'),
+      ]),
+      // The screen's one tonal hero, with the inks solved against its tint.
+      'hero_surface': HeroSurface(
+        child: Builder(
+          builder: (c) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('6h 52m', style: F.n48.copyWith(color: P.of(c).ink)),
+              Text('Total sleep', style: F.cap.copyWith(color: P.of(c).ink3)),
+            ],
+          ),
+        ),
+      ),
+      // Each expressive shape once: an accent's wash, then the place-naming
+      // secondary container.
+      'shape_icon': const Wrap(spacing: S.x2, children: [
+        ShapeIcon(LucideIcons.heart, color: C.red),
+        ShapeIcon(LucideIcons.sparkles, color: C.blue, shape: Blob.clover),
+        ShapeIcon(LucideIcons.moon, color: C.indigo, shape: Blob.sunny),
+        ShapeIcon(LucideIcons.zap, color: C.purple, shape: Blob.burst),
+        ShapeIcon(LucideIcons.cpu, shape: Blob.circle),
+      ]),
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
       'profile_avatar': const ProfileAvatar(),

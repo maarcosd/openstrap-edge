@@ -1084,7 +1084,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ],
           ]),
         ),
-      for (final g in gaps) ...[const SizedBox(height: S.x3), g],
+      if (gaps.isNotEmpty) ...[const SizedBox(height: S.x3), SurfaceGroup(gaps)],
       // The active wearable's heart rows, each with its class, source line
       // and reason. Nothing on a WHOOP-only install, nor when handed data.
       if (widget.data == null) const WearableCells(kHealthWearableRows),

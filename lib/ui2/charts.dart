@@ -1170,18 +1170,46 @@ class ZoneRows extends StatelessWidget {
 
   static int _round(double v) => v.isFinite ? v.round() : 0;
 
-  /// A bar as long as this zone's share of the longest one.
+  /// A bar as long as this zone's share of the longest one, drawn as
+  /// Material 3's 2024 linear indicator: the filled part and the track are two
+  /// rounded pieces with a gap between them, and a stop dot marks where the
+  /// track ends.
   static Widget _bar(P p, Color ink, double top, double v) => ExcludeSemantics(
-        child: Container(
+        child: SizedBox(
           height: 8,
-          decoration: BoxDecoration(color: p.track, borderRadius: R.rSm),
-          alignment: AlignmentDirectional.centerStart,
-          child: FractionallySizedBox(
-            widthFactor: top <= 0 || !v.isFinite ? 0 : (v / top).clamp(0.0, 1.0),
-            child: Container(
-              decoration: BoxDecoration(color: ink, borderRadius: R.rSm),
-            ),
-          ),
+          child: LayoutBuilder(builder: (_, k) {
+            const gap = S.x1;
+            final f =
+                top <= 0 || !v.isFinite ? 0.0 : (v / top).clamp(0.0, 1.0);
+            final w = k.maxWidth;
+            // A sliver of track narrower than the stop dot is no track.
+            final fill = f >= 1 || w * f > w - gap - 8 ? w : w * f;
+            return Row(children: [
+              if (fill > 0)
+                Container(
+                  width: fill,
+                  decoration: BoxDecoration(color: ink, borderRadius: R.rPill),
+                ),
+              if (fill < w) ...[
+                if (fill > 0) const SizedBox(width: gap),
+                Expanded(
+                  child: Container(
+                    alignment: AlignmentDirectional.centerEnd,
+                    padding: const EdgeInsetsDirectional.only(end: 2),
+                    decoration:
+                        BoxDecoration(color: p.track, borderRadius: R.rPill),
+                    child: SizedBox.square(
+                      dimension: S.x1,
+                      child: DecoratedBox(
+                        decoration:
+                            BoxDecoration(color: ink, shape: BoxShape.circle),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ]);
+          }),
         ),
       );
 }

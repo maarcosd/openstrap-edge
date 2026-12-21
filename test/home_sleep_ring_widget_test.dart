@@ -107,7 +107,10 @@ List<CustomPainter> _ringPainters(WidgetTester t) => [
 
 CustomPainter _sleepPainter(WidgetTester t) => _ringPainters(t).last;
 
-P _p(WidgetTester t) => P.of(t.element(find.byType(RingTrio)));
+// The rings sit on the hero card, whose colours they are solved against.
+P _p(WidgetTester t) => P.of(t.element(find
+    .descendant(of: find.byType(RingTrio), matching: find.byType(Surface))
+    .first));
 
 // ── a fake repository, for the loaders ─────────────────────────────────────
 

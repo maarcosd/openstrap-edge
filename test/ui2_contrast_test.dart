@@ -199,10 +199,13 @@ void main() {
       'grey': Color(0xFF808080),
     };
     for (final seed in seeds.entries) {
-      for (final dark in [false, true]) {
-        final name = '${seed.key} ${dark ? 'dark' : 'light'}';
+      for (final (dark, hero) in [(false, false), (true, false), (false, true), (true, true)]) {
+        // `hero`: inside a HeroSurface, whose scheme moves the surface roles
+        // onto the tonal tint — every ink drawn there must clear it too.
+        final name = '${seed.key} ${dark ? 'dark' : 'light'}${hero ? ' hero' : ''}';
         test(name, () {
-          final p = P.from(P.seeded(dark, seed.value));
+          final base = P.seeded(dark, seed.value);
+          final p = P.from(hero ? P.hero(base) : base);
           final s = p.scheme;
           final surfaces = {
             'bg': p.bg, 'card': p.card, 'card2': p.card2,
@@ -229,7 +232,7 @@ void main() {
               if (P.contrast(e.value.$1, e.value.$2) < _aa)
                 '${e.key}: ${P.contrast(e.value.$1, e.value.$2).toStringAsFixed(2)}:1',
           ];
-          expect(low, isEmpty, reason: 'seed ${seed.key}, ${dark ? 'dark' : 'light'}');
+          expect(low, isEmpty, reason: name);
         });
       }
     }

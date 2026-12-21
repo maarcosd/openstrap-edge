@@ -59,6 +59,34 @@ wallpaper.
 `P.seeded(dark, seed)` builds any other; `p.scheme` is the raw `ColorScheme` for
 the roles M3 names directly (a filled button is `primary` under `onPrimary`).
 
+### Material 3 Expressive
+
+On top of the roles, the look is M3 **Expressive**: bigger shapes, connected
+groups, a tonal hero, shapes on icons, shapes that move.
+
+- **Hero.** `P.hero(scheme)` is the scheme inside a `HeroSurface`: the surface
+  roles move onto the wallpaper's primary container (softened toward the page),
+  the inks do not. One per screen, for the screen's answer — Home's rings, the
+  night's total, the recovery ring, the strain chart. Build the content from a
+  context INSIDE the hero (a `Builder`), so `P.of` hands it the hero's `ink3`
+  and `on()`; `test/ui2_contrast_test.dart` sweeps every seed with and without
+  the hero.
+- **Shapes.** `Blob.cookie/clover/sunny/burst/circle` are the expressive shape
+  library as one polar curve; `ShapeIcon` puts an icon in one on a tonal fill
+  (an accent's wash, or `secondaryContainer` for a place). Signal cards use the
+  cookie, insights the clover, actions the sunny, doors and settings the
+  circle, the avatar the cookie.
+- **Groups.** `SurfaceGroup([...])` connects cards that belong together: 2 pt
+  seams, the group's outer corners a card's, the inner ones 4 pt. `Surface` and
+  `detailLinkRow` read their slot through `SurfaceGroup.radiusOf`. Settings
+  lists, Health's absences and Home's plan + briefing are groups.
+- **Motion in shape.** `BigButton` squares off under the finger (stadium ↔
+  rounded rectangle, read through `Pressable.pressedOf`); the selected `SubTabs`
+  chip rounds into a stadium. Both ride the M3 emphasized-decelerate curve and
+  the motion gate.
+- **2024 indicators.** The theme turns on the 2024 progress indicators and
+  slider (gap, stop dot, bar handle); `ZoneRows` draws its bars the same way.
+
 ### Surfaces and ink (both themes, always)
 
 | Token | M3 role | What it is |
@@ -103,10 +131,13 @@ change.**
 
 ### Spacing and radii
 
-`S.x1` 4 → `S.x16` 64 on a 4 pt grid, plus `S.tap` = 44.
-`R.rSm/rMd/rLg/rXl/rXxl/rPill` are `BorderRadius`; `R.sm/md/lg/…` the raw
-doubles when a painter needs one. They are the M3 shape scale: small 8 (chips),
-medium 12 (cards), large 16, extra-large 28 (dialogs, sheets), 32, full.
+`S.x1` 4 → `S.x16` 64 on a 4 pt grid, plus `S.tap` = 44 and `S.seam` = 2 (the
+cut inside a `SurfaceGroup`).
+`R.rXs/rSm/rMd/rLg/rCard/rXl/rXxl/rPill` are `BorderRadius`; `R.xs/sm/md/…` the
+raw doubles when a painter needs one. They are the M3 Expressive shape scale:
+extra-small 4 (a group's inner corners), small 8 (chips), medium 12 (insets
+inside a card), large 16, card 24 (every card), extra-large 28 (the hero,
+dialogs, sheets), 32, full.
 
 ### Motion
 
@@ -207,6 +238,11 @@ Surface({required Widget child, EdgeInsets pad = EdgeInsets.all(S.x4),
          String? semanticLabel})
 
 Section(String title, Widget child, {String? action, VoidCallback? onAction})
+
+SurfaceGroup(List<Widget> children)           // connected cards
+HeroSurface({required Widget child, EdgeInsets pad = EdgeInsets.all(S.x5)})
+ShapeIcon(IconData icon, {Color? color, Blob shape = Blob.cookie,
+          double size = 40})
 ```
 
 ### The seven card jobs
@@ -323,10 +359,12 @@ Each is an M3 component:
 
 | Component | M3 | Colours |
 |---|---|---|
-| `Surface` | elevated card, 12 pt corner | `card`, level-1 shadow |
-| `SubTabs` | filter chips, 32 pt in a 44 pt row | selected `secondaryContainer`, heavier weight; rest outlined. No leading check: chips keep the old pill widths, so the guide can still reach a parked row's first chip |
-| `BigButton` | filled button (stadium); `soft` = tonal | `primary` / `secondaryContainer`; `color: C.red` = the `error` pair; no `onTap` = `card2`/`ink3` |
-| `NavBar` | small top app bar | back arrow, title-large, leading-aligned |
+| `Surface` | elevated card, 24 pt corner (its slot's in a `SurfaceGroup`) | `card`, level-1 shadow |
+| `HeroSurface` | the tonal hero card, 28 pt corner | `P.hero`: the primary container, softened |
+| `SubTabs` | filter chips, 32 pt in a 44 pt row | selected `secondaryContainer` and a stadium, heavier weight; rest outlined at 8 pt. No leading check: chips keep the old pill widths, so the guide can still reach a parked row's first chip |
+| `BigButton` | filled button (stadium, squares off while pressed); `soft` = tonal | `primary` / `secondaryContainer`; `color: C.red` = the `error` pair; no `onTap` = `card2`/`ink3` |
+| `NavBar` | medium top app bar | back arrow on the 64 pt bar, the title under it at headline size; folds into the bar once the page scrolls (Scaffold's scroll observer), and is always folded in a fixed-height slot or inside the list it scrolls with |
+| `ScreenTitle` | large title | display size |
 | `Pill` | chip shape (8 pt) | keeps its accent: a status colour is information |
 | `Section` action | text button | `primary` |
 | shell tabs | navigation bar | `surfaceContainer`, `secondaryContainer` indicator |

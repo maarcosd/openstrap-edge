@@ -1041,7 +1041,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         if (d.isLatestNight) _values(_liveTap()),
 
       // ── 1 · THE ANSWER ──
-      _answer(c, p, d, n),
+      // The screen's answer, on its hero card: everything inside is coloured
+      // from the hero's own scheme, so it is solved against the tint.
+      HeroSurface(
+          child: Builder(builder: (c) => _answer(c, P.of(c), d, n))),
 
       // ── 2 · THE NIGHT ITSELF ──
       const SizedBox(height: S.x3),
@@ -1163,8 +1166,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final watched = (inBed == null || unobserved == null || unobserved <= 0)
         ? null
         : math.max(0, inBed - unobserved);
-    return Surface(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _values(Text(
               _failed && (_valueDay != _day || !d.hasNight) ? '?' : hm(tst), style: F.n48.copyWith(color: p.ink),
             ),
@@ -1229,7 +1231,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             ),
         ],
       ],
-      ),
     );
   }
 
