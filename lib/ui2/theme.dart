@@ -128,31 +128,70 @@ class C {
 
 /// ── SURFACES + LEGIBLE INK ────────────────────────────────────────────────
 ///
-/// Brightness-resolved. `P.of(context)` in every build method.
+/// Material You. Every surface and ink below is a Material 3 colour ROLE read
+/// off the theme's [ColorScheme], and that scheme is generated from a seed:
+/// the wallpaper's on Android 12+, [C.green] everywhere else (see
+/// [buildTheme]). So the chrome takes the user's colours, while the accents in
+/// [C] keep their meaning — a sleep stage or a zone is information, and
+/// information does not change hue with the wallpaper.
+///
+/// `P.of(context)` in every build method. `const P(dark)` is the green-seeded
+/// scheme, for painters and tests that have no theme to read.
 class P {
   final bool dark;
-  const P(this.dark);
+  final ColorScheme? _scheme;
+  const P(this.dark) : _scheme = null;
 
-  static P of(BuildContext c) => P(Theme.of(c).brightness == Brightness.dark);
+  /// The palette of one generated scheme. Its brightness is the scheme's own,
+  /// so the two can never disagree.
+  P.from(ColorScheme s)
+      : dark = s.brightness == Brightness.dark,
+        _scheme = s;
 
-  Color get bg => dark ? const Color(0xFF0B1017) : C.n50;
-  Color get card => dark ? const Color(0xFF151C26) : C.white;
-  Color get card2 => dark ? const Color(0xFF1D2632) : C.n100;
-  Color get line => dark ? const Color(0xFF232D3B) : C.n200;
-  Color get track => dark ? const Color(0xFF232D3B) : C.n200;
+  static P of(BuildContext c) => P.from(Theme.of(c).colorScheme);
 
-  /// The colour an elevated surface casts. Black in the dark theme: a navy
-  /// shadow is lighter than the dark page and reads as a glow, not a shadow.
-  Color get shadow => dark ? const Color(0xFF000000) : C.n900;
+  /// The Material 3 roles. Components reach for these directly where M3 names
+  /// a role (a filled button is `primary` under `onPrimary`); everything else
+  /// goes through the named tokens below.
+  ColorScheme get scheme => _scheme ?? seeded(dark);
 
-  Color get ink => dark ? const Color(0xFFF1F5F9) : C.n900;
-  Color get ink2 => dark ? const Color(0xFF94A3B8) : C.n600;
+  /// The scheme Material You would generate from [seed]. Cached: a seed is the
+  /// app's green or the wallpaper's one accent, so this holds a handful.
+  static ColorScheme seeded(bool dark, [Color seed = C.green]) =>
+      _schemes.putIfAbsent(
+          (seed.toARGB32(), dark),
+          () => ColorScheme.fromSeed(
+              seedColor: seed,
+              brightness: dark ? Brightness.dark : Brightness.light));
+  static final _schemes = <(int, bool), ColorScheme>{};
 
-  /// The muted caption ink. Hand-solved to clear 4.5:1 on [card2], the darkest
-  /// (light theme) / lightest (dark theme) surface it can sit on — so it is
-  /// legible on every surface, not just the one it was eyeballed against.
-  /// The values it replaces measured 4.34:1 and 3.21:1 respectively.
-  Color get ink3 => dark ? const Color(0xFF7F8DA0) : const Color(0xFF627188);
+  // The roles each token maps onto. `card` is an elevated card's container,
+  // `card2` the recessed one inside it — the two tonal steps M3 puts between a
+  // page and what sits on it.
+  Color get bg => scheme.surface;
+  Color get card => scheme.surfaceContainerLow;
+  Color get card2 => scheme.surfaceContainerHigh;
+  Color get line => scheme.outlineVariant;
+  Color get track => scheme.surfaceContainerHighest;
+
+  /// The colour an elevated surface casts.
+  Color get shadow => scheme.shadow;
+
+  Color get ink => scheme.onSurface;
+  Color get ink2 => scheme.onSurfaceVariant;
+
+  /// The muted caption ink: M3's `outline`, pushed toward [ink] until it
+  /// clears 4.5:1 on [card2], the darkest (light) / lightest (dark) surface it
+  /// can sit on. `outline` itself measures about 3.7:1 there — it is drawn for
+  /// borders, not for words — and the hand-picked grey this replaced was the
+  /// 2.20:1 caption the solver exists to stop.
+  Color get ink3 => _solve(scheme.outline, ink, card2, dark);
+
+  @override
+  bool operator ==(Object other) =>
+      other is P && other.dark == dark && other.scheme == scheme;
+  @override
+  int get hashCode => scheme.hashCode;
 
   /// The ink that goes on top of a [fill]. White by construction — [fill]
   /// darkens the accent until white clears AA on it.
@@ -170,9 +209,8 @@ class P {
   /// solver only ever nudges toward the page ink, so clearing the second
   /// surface cannot un-clear the first.
   Color on(Color accent) {
-    final toward = dark ? ink : C.n900;
-    final flat = _solve(accent, toward, card2, dark);
-    return _solve(flat, toward, Color.alphaBlend(wash(accent), card2), dark);
+    final flat = _solve(accent, ink, card2, dark);
+    return _solve(flat, ink, Color.alphaBlend(wash(accent), card2), dark);
   }
 
   /// [accent] rendered as a FILLED surface under [inkOnFill], darkened until
@@ -193,7 +231,7 @@ class P {
     if (dark) {
       return [
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: .32 + level * .06),
+          color: shadow.withValues(alpha: .32 + level * .06),
           blurRadius: 6.0 * level,
           offset: Offset(0, level.toDouble()),
         ),
@@ -201,7 +239,7 @@ class P {
     }
     return [
       BoxShadow(
-        color: C.n900.withValues(alpha: .04 + level * .015),
+        color: shadow.withValues(alpha: .04 + level * .015),
         blurRadius: 5.0 * level,
         offset: Offset(0, level * 1.2),
       ),
@@ -236,8 +274,9 @@ class P {
       }
       out = Color.lerp(c, toward, hi)!;
     }
-    // Bounded: one entry per (accent, brightness) pair actually used, and the
-    // accent set is a compile-time constant.
+    // Bounded: one entry per (accent, surface) pair actually used. The accent
+    // set is a compile-time constant and the surfaces come from the handful of
+    // seeds a process ever sees (the app's green, the wallpaper's accent).
     _cache[key] = out;
     return out;
   }
@@ -363,12 +402,15 @@ class S {
   static const tap = 44.0;
 }
 
-/// ── RADII ─────────────────────────────────────────────────────────────────
+/// ── RADII ── the Material 3 shape scale ───────────────────────────────────
+///
+/// small 8 (chips) · medium 12 (cards) · large 16 · extra-large 28 (dialogs,
+/// sheets, the navigation indicator) · 32 for the tallest sheets · full.
 class R {
   static const sm = 8.0;
   static const md = 12.0;
   static const lg = 16.0;
-  static const xl = 24.0;
+  static const xl = 28.0;
   static const xxl = 32.0;
   static const pill = 999.0;
 
@@ -497,17 +539,20 @@ class _Gated extends PageTransitionsBuilder {
   }
 }
 
-ThemeData buildTheme(Brightness b) {
-  final p = P(b == Brightness.dark);
+/// The app's Material 3 theme, generated from [seed]: the wallpaper's accent
+/// on Android 12+ (Material You), [C.green] everywhere else.
+///
+/// Flutter's own Material widgets (dialogs, sheets, snack bars, switches, text
+/// fields, progress indicators) read the scheme directly; lib/ui2's
+/// components read the same scheme through [P]. Ink ripples are the platform
+/// default — sparkle on Android, ripple elsewhere — and `Pressable` draws the
+/// same splash for the app's own controls.
+ThemeData buildTheme(Brightness b, {Color? seed}) {
+  final scheme = P.seeded(b == Brightness.dark, seed ?? C.green);
   return ThemeData(
-    brightness: b,
-    scaffoldBackgroundColor: p.bg,
-    colorScheme:
-        ColorScheme.fromSeed(seedColor: C.green, brightness: b, surface: p.card),
+    colorScheme: scheme,
     fontFamily: '.SF Pro Text',
     fontFamilyFallback: const ['Manrope'],
-    splashFactory: NoSplash.splashFactory,
-    highlightColor: const Color(0x00000000),
     pageTransitionsTheme: PageTransitionsTheme(builders: {
       for (final e in const PageTransitionsTheme().builders.entries)
         e.key: _Gated(e.value),

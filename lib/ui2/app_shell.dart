@@ -212,6 +212,11 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
+/// The Material 3 navigation bar: a `surfaceContainer` bar at least 80 pt
+/// tall, the selected destination marked by a `secondaryContainer` pill
+/// behind its icon. Built on [Pressable] rather than Flutter's
+/// `NavigationBar` because the live guide finds the tabs as this class's
+/// Pressables (guides/live_guide_overlay.dart, skeleton/skeleton.dart).
 class _TabBar extends StatelessWidget {
   final ShellDomain current;
   final ValueChanged<ShellDomain> onTap;
@@ -221,26 +226,26 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return Container(
-      decoration: BoxDecoration(
-        color: p.card,
-        border: Border(top: BorderSide(color: p.line)),
-      ),
+    return ColoredBox(
+      color: p.scheme.surfaceContainer,
       child: SafeArea(
         top: false,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final d in ShellDomain.values)
-                Expanded(
-                  child: _Tab(
-                    domain: d,
-                    on: d == current,
-                    onTap: () => onTap(d),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 80),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final d in ShellDomain.values)
+                  Expanded(
+                    child: _Tab(
+                      domain: d,
+                      on: d == current,
+                      onTap: () => onTap(d),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -258,38 +263,42 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final ink = on ? p.on(domain.accent) : p.ink3;
+    final s = p.scheme;
     final label = domain.title(c);
     return Semantics(
       selected: on,
       child: Pressable(
         onTap: onTap,
         semanticLabel: label,
+        radius: R.rLg,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          padding: const EdgeInsets.fromLTRB(2, S.x3, 2, S.x4),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-            AnimatedContainer(
-              duration: motion(c, Motion.base),
-              padding: EdgeInsets.symmetric(
-                horizontal: on ? S.x3 : 0,
-                vertical: S.x1,
+              // The 64 x 32 indicator: it grows out from the icon on select.
+              AnimatedContainer(
+                duration: motion(c, Motion.base),
+                padding: EdgeInsets.symmetric(
+                  horizontal: on ? S.x5 : 0,
+                  vertical: S.x1,
+                ),
+                decoration: BoxDecoration(
+                  color: on ? s.secondaryContainer : const Color(0x00000000),
+                  borderRadius: R.rPill,
+                ),
+                child: Icon(domain.icon,
+                    size: 24,
+                    color: on ? s.onSecondaryContainer : p.ink2),
               ),
-              decoration: BoxDecoration(
-                color: on ? p.wash(domain.accent) : const Color(0x00000000),
-                borderRadius: R.rPill,
-              ),
-              child: Icon(domain.icon, size: 20, color: ink),
-            ),
-              const SizedBox(height: 3),
+              const SizedBox(height: S.x1),
               Text(
                 label,
                 textAlign: TextAlign.center,
-              style: F.over.copyWith(
-                color: ink,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-              ),
+                style: F.over.copyWith(
+                  color: on ? p.ink : p.ink2,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ],
           ),

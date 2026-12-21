@@ -148,8 +148,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             for (final w in <Widget>[
               ScreenTitle(loc?.tabActivity ?? 'Activity',
                   trailing: const ProfileAvatar(accent: C.domMove)),
-              SubTabs(_tabs(loc), tab, (i) => setState(() => tab = i),
-                  color: C.domMove),
+              SubTabs(_tabs(loc), tab, (i) => setState(() => tab = i)),
               const SizedBox(height: S.x5),
               ...body,
               const HelpEntry(topic: GuideTopic.activity),

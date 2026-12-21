@@ -1640,8 +1640,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                     },
                 ],
                 tab,
-                (i) => setState(() => tab = i),
-                color: a.color),
+                (i) => setState(() => tab = i)),
           ),
           Expanded(
             child: ListView(
