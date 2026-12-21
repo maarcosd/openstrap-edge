@@ -1050,7 +1050,7 @@ class Hypnogram extends CustomPainter implements GuidePlot {
 
   @override
   bool shouldRepaint(covariant Hypnogram o) =>
-      o.t != t || o.stages != stages || o.p.dark != p.dark;
+      o.t != t || o.stages != stages || o.p != p;
 }
 
 /// Time in heart-rate zones as five labelled rows: the zone, its bpm range,
@@ -1561,5 +1561,5 @@ class DayLanes extends CustomPainter implements GuidePlot {
       o.rest != rest ||
       o.work != work ||
       o.movement != movement ||
-      o.p.dark != p.dark;
+      o.p != p;
 }

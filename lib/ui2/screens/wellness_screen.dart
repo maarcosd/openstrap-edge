@@ -414,8 +414,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       children: [
         for (final w in <Widget>[
           SubTabs([for (final i in visible) labels[i]], visible.indexOf(tab),
-              (i) => setState(() => _tab = visible[i]),
-              color: C.domMind),
+              (i) => setState(() => _tab = visible[i])),
           const SizedBox(height: S.x5),
           if (_loading)
             const Center(child: CircularProgressIndicator())
