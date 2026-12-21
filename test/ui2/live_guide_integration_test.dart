@@ -32,7 +32,9 @@ int _step(LiveGuideApp app) => (_run(app).state as GuideAtStep).index; Guide _gu
 /// user would, then lets the run bring the app to the start and reveal step 1.
 Future<void> _startFromHelp(WidgetTester t, LiveGuideApp app, String guideId) async {
   app.navigator.push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())); await settleLiveGuide(t);
-  final row = find.byKey(HelpScreen.guideRowKey(guideId)); await t.ensureVisible(row); await t.pump();
+  // Scrolled to as a user would: the list is lazy, and a row below the built range has no element for ensureVisible to find.
+  final row = find.byKey(HelpScreen.guideRowKey(guideId));
+  await t.scrollUntilVisible(row, 200, scrollable: find.descendant(of: find.byType(HelpScreen), matching: find.byType(Scrollable)).first); await t.pump();
   expect(row.hitTestable(), findsOneWidget, reason: 'the Help row is visible before the user taps it'); await t.tap(row); await settleLiveGuide(t, frames: 18); }
 Future<void> _reveal(WidgetTester t) => settleLiveGuide(t, frames: 18);
 Future<int> _dbChanges() async => ((await (await LocalDb.instance) .rawQuery('SELECT total_changes() AS n')).single['n'] as num).toInt();

@@ -450,7 +450,10 @@ void main() {
         'fractions', (t) async {
       final staged = provisional();
       await _pump(t, staged);
-      final p = P.of(t.element(find.byType(RingTrio)));
+      // Read on the hero card the rings sit on.
+      final p = P.of(t.element(find
+          .descendant(of: find.byType(RingTrio), matching: find.byType(Surface))
+          .first));
       final muted = stageRing(t);
       expect(muted.arcs.map((a) => a.color).toSet(), {p.ink3},
           reason: 'a figure that can still move is drawn grey, arcs included');

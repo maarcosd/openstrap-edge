@@ -19,7 +19,7 @@ BandCandidate _cand(String id, String entryId, {String? label, int rssi = -60}) 
 
 Future<void> _pump(WidgetTester t, DevicePickerView view,
     {bool settle = true}) async {
-  t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+  t.view.physicalSize = const Size(390 * 3, 3200 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(
@@ -240,6 +240,11 @@ void main() {
 
   testWidgets('a Mi Band 2/3 row speaks the app language, idle and mid-pair',
       (t) async {
+    // Tall, so the lazily built list builds the row under the (taller)
+    // expressive app bar.
+    t.view.physicalSize = const Size(390 * 3, 3200 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
     Future<void> pumpFr(String? busy) async {
       await t.pumpWidget(MaterialApp(
         locale: const Locale('fr'),
