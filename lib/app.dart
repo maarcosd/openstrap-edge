@@ -90,6 +90,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
         unawaited(WidgetService.refresh(context.read<AppState>().repo));
       });
 
+      unawaited(context.read<ThemeController>().refreshSystemSeed());
       final app = context.read<AppState>();
       if (app.isPaired) app.openSession();
     });
@@ -147,6 +148,8 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
     if (state == AppLifecycleState.resumed) {
       AppLock.instance.onResume();
       unawaited(LocalDb.setForeground(true));
+      // The wallpaper (and with it the Material You palette) may have changed.
+      unawaited(context.read<ThemeController>().refreshSystemSeed());
       app.resumeDerivationRetention();
       // The user may have flipped our notification switch either way in OS
       // Settings while we were backgrounded. Drop the cached authorization
@@ -223,8 +226,8 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       title: 'OpenStrap',
       debugShowCheckedModeBanner: false,
       // The palette is the design system's, the CHOICE is still the user's.
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, seed: theme.seed),
+      darkTheme: buildTheme(Brightness.dark, seed: theme.seed),
       themeMode: theme.materialThemeMode,
       locale: locale.locale, // null = follow the OS locale
       // First, so a 12-hour choice reaches the time pickers (see the delegate).
@@ -255,7 +258,17 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       },
       builder: (context, child) => _ClockScope(
           child: AppLockScope(
-              child: ThemeSwitchOverlay(key: themeSwitchKey, child: child!))),
+              child: ThemeSwitchOverlay(
+              key: themeSwitchKey,
+              // Ink ripples are motion: under Reduce Motion every Material
+              // control keeps its state colours and drops the splash. Always
+              // a Theme, so flipping the setting never remounts the Navigator.
+              child: Theme(
+                  data: Motion.enabled(context)
+                      ? Theme.of(context)
+                      : Theme.of(context)
+                          .copyWith(splashFactory: NoSplash.splashFactory),
+                  child: child!)))),
       navigatorObservers: [TelemetryNavigatorObserver(), _guideRunner.routes],
       home: const _Gate(),
     )));

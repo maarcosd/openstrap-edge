@@ -218,7 +218,6 @@ class DeviceFilter extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelect,
-    this.color = C.blue,
     this.allLabel,
     this.showWithOne = false,
   });
@@ -237,7 +236,6 @@ class DeviceFilter extends StatelessWidget {
 
   /// Null argument means All devices.
   final ValueChanged<String?> onSelect;
-  final Color color;
 
   @override
   Widget build(BuildContext c) {
@@ -262,7 +260,6 @@ class DeviceFilter extends StatelessWidget {
         labels,
         index < 0 ? 0 : index,
         (i) => onSelect(i == 0 ? null : options[i - 1].deviceId),
-        color: color,
         disabled: disabled,
       ),
       // THE REASON, for the selected pill and for any disabled one. Never an

@@ -373,8 +373,7 @@ Map<String, Widget> componentCases() => {
         BigButton('Not now', color: C.domMove, soft: true),
       ]),
       'sub_tabs': SubTabs(
-          const ['Today', 'Sleep', 'Recovery', 'Strain'], 1, (_) {},
-          color: C.domHealth),
+          const ['Today', 'Sleep', 'Recovery', 'Strain'], 1, (_) {}),
       // The three states a metric screen's per-device filter draws: a
       // selectable pill with real coverage, a selectable pill with no data in
       // the visible range, and a non-selectable pill with a physical reason —
@@ -399,6 +398,33 @@ Map<String, Widget> componentCases() => {
         onSelect: (_) {},
       ),
       'nav_bar': const NavBar('Last night', sub: 'MON 14 AUG'),
+      // A connected group: three cards, outer corners round, inner ones cut.
+      'surface_group': const SurfaceGroup([
+        StatusCard('No HRV', 'Read only from sleep, and no night was scored.'),
+        StatusCard('No sleep', 'No sleep period long enough to score.'),
+        StatusCard('No stress', 'Read from the night, and no night was scored.'),
+      ]),
+      // The screen's one tonal hero, with the inks solved against its tint.
+      'hero_surface': HeroSurface(
+        child: Builder(
+          builder: (c) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('6h 52m', style: F.n48.copyWith(color: P.of(c).ink)),
+              Text('Total sleep', style: F.cap.copyWith(color: P.of(c).ink3)),
+            ],
+          ),
+        ),
+      ),
+      // Each expressive shape once: an accent's wash, then the place-naming
+      // secondary container.
+      'shape_icon': const Wrap(spacing: S.x2, children: [
+        ShapeIcon(LucideIcons.heart, color: C.red),
+        ShapeIcon(LucideIcons.sparkles, color: C.blue, shape: Blob.clover),
+        ShapeIcon(LucideIcons.moon, color: C.indigo, shape: Blob.sunny),
+        ShapeIcon(LucideIcons.zap, color: C.purple, shape: Blob.burst),
+        ShapeIcon(LucideIcons.cpu, shape: Blob.circle),
+      ]),
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
       'profile_avatar': const ProfileAvatar(),
@@ -1556,8 +1582,7 @@ Map<String, Widget> _stateCases() => {
       ]),
       'big_button_no_icon': const BigButton('Save the night', color: C.domHealth),
       'sub_tabs_five': SubTabs(
-          const ['Today', '7 days', '30 days', '6 months', 'Year'], 0, (_) {},
-          color: C.domHealth),
+          const ['Today', '7 days', '30 days', '6 months', 'Year'], 0, (_) {}),
       'nav_bar_no_sub': const NavBar('Component gallery'),
       // The oldest day on disk — back is dead, forward is live.
       'day_nav_oldest': DayNav(
@@ -2724,16 +2749,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
             padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x3),
             child: Column(children: [
               SubTabs(const ['Flows', 'Components'], _mode,
-                  (i) => setState(() => _mode = i),
-                  color: C.domMove),
+                  (i) => setState(() => _mode = i)),
               const SizedBox(height: S.x2),
               SubTabs(const ['1.0×', '1.4×', '2.0×', '3.1×'], _scale,
-                  (i) => setState(() => _scale = i),
-                  color: C.domHealth),
+                  (i) => setState(() => _scale = i)),
               const SizedBox(height: S.x2),
               SubTabs(const ['System', 'Light', 'Dark'], _theme,
-                  (i) => setState(() => _theme = i),
-                  color: C.domHealth),
+                  (i) => setState(() => _theme = i)),
             ]),
           ),
           // The controls stay at the app's own scale and theme; only what is

@@ -8,10 +8,12 @@
 // "Ember on Char" from the login/signup screen onward. The choice is persisted
 // and editable later from onboarding and Profile; UI updates live on change.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ui2/theme.dart' show C, P;
 import '../widget/widget_service.dart';
 import 'tokens.dart';
 import 'theme.dart';
@@ -76,6 +78,34 @@ class ThemeController extends ChangeNotifier {
   ThemeMode get materialThemeMode =>
       isDark ? ThemeMode.dark : ThemeMode.light;
 
+  /// The wallpaper's accent on Android 12+: the seed Material You generates the
+  /// app's colour scheme from. Null everywhere else, where `buildTheme` seeds
+  /// from the app's own green.
+  Color? get seed => _seed;
+  Color? _seed;
+
+  static const _systemColors = MethodChannel('openstrap/system_colors');
+
+  /// Re-read [seed]. Called after the first frame and on every resume, never
+  /// before `runApp`: a wallpaper change recreates the Activity, but the engine
+  /// and this controller outlive it, so nothing else would notice.
+  Future<void> refreshSystemSeed() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final Color? next;
+    try {
+      final argb = await _systemColors.invokeMethod<int>('accent');
+      next = argb == null ? null : Color(argb);
+    } catch (e) {
+      debugPrint('[theme] system accent unavailable: $e');
+      return;
+    }
+    if (next == _seed) return;
+    _seed = next;
+    WidgetService.setThemeDark(isDark, seed: _seed);
+    _applySystemChrome();
+    notifyListeners();
+  }
+
   ThemeData get lightTheme => buildOpenStrapTheme(kLightPalette);
   ThemeData get darkTheme => buildOpenStrapTheme(kDarkPalette);
 
@@ -115,7 +145,7 @@ class ThemeController extends ChangeNotifier {
   void _applyActive() {
     AppColors.active = isDark ? kDarkPalette : kLightPalette;
     // Keep the iOS widget + Live Activity in the same mode (best-effort).
-    WidgetService.setThemeDark(isDark);
+    WidgetService.setThemeDark(isDark, seed: _seed);
   }
 
   void _applySystemChrome() {
@@ -124,7 +154,9 @@ class ThemeController extends ChangeNotifier {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-      systemNavigationBarColor: AppColors.bg,
+      // The app's navigation bar container, so the two read as one bar
+      // (Android 15+ draws edge-to-edge and ignores this).
+      systemNavigationBarColor: P.seeded(isDark, _seed ?? C.green).surfaceContainer,
       systemNavigationBarIconBrightness:
           isDark ? Brightness.light : Brightness.dark,
     ));

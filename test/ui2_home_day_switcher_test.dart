@@ -372,6 +372,9 @@ void main() {
     final row = find.text('Breakdown of your day');
     await t.scrollUntilVisible(row, 300,
         scrollable: find.byType(Scrollable).first);
+    // Visible can still mean under the bottom edge: bring it fully in.
+    await t.ensureVisible(row);
+    await _settle(t);
     await t.tap(row);
     await _settle(t);
     expect(t.widget<DayTimelineScreen>(find.byType(DayTimelineScreen)).day,

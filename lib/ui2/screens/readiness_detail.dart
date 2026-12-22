@@ -307,8 +307,13 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
             ]);
           }),
         ] else
-          Surface(
-            child: Column(children: [
+          // The screen's answer on its hero card; the Builder reads the
+          // hero's scheme, so the ring's track and the muted label are the
+          // hero's own.
+          HeroSurface(
+            child: Builder(builder: (c) {
+              final p = P.of(c);
+              return Column(children: [
               SizedBox(
                 width: 150,
                 height: 150,
@@ -343,7 +348,8 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
                 const SizedBox(height: S.x2),
                 Text(note, style: F.cap.copyWith(color: p.ink3)),
               ],
-            ]),
+            ]);
+            }),
           ),
 
         if (d.breakdown.isNotEmpty) ...[

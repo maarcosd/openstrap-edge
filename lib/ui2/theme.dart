@@ -128,31 +128,86 @@ class C {
 
 /// ── SURFACES + LEGIBLE INK ────────────────────────────────────────────────
 ///
-/// Brightness-resolved. `P.of(context)` in every build method.
+/// Material You. Every surface and ink below is a Material 3 colour ROLE read
+/// off the theme's [ColorScheme], and that scheme is generated from a seed:
+/// the wallpaper's on Android 12+, [C.green] everywhere else (see
+/// [buildTheme]). So the chrome takes the user's colours, while the accents in
+/// [C] keep their meaning — a sleep stage or a zone is information, and
+/// information does not change hue with the wallpaper.
+///
+/// `P.of(context)` in every build method. `const P(dark)` is the green-seeded
+/// scheme, for painters and tests that have no theme to read.
 class P {
   final bool dark;
-  const P(this.dark);
+  final ColorScheme? _scheme;
+  const P(this.dark) : _scheme = null;
 
-  static P of(BuildContext c) => P(Theme.of(c).brightness == Brightness.dark);
+  /// The palette of one generated scheme. Its brightness is the scheme's own,
+  /// so the two can never disagree.
+  P.from(ColorScheme s)
+      : dark = s.brightness == Brightness.dark,
+        _scheme = s;
 
-  Color get bg => dark ? const Color(0xFF0B1017) : C.n50;
-  Color get card => dark ? const Color(0xFF151C26) : C.white;
-  Color get card2 => dark ? const Color(0xFF1D2632) : C.n100;
-  Color get line => dark ? const Color(0xFF232D3B) : C.n200;
-  Color get track => dark ? const Color(0xFF232D3B) : C.n200;
+  static P of(BuildContext c) => P.from(Theme.of(c).colorScheme);
 
-  /// The colour an elevated surface casts. Black in the dark theme: a navy
-  /// shadow is lighter than the dark page and reads as a glow, not a shadow.
-  Color get shadow => dark ? const Color(0xFF000000) : C.n900;
+  /// The Material 3 roles. Components reach for these directly where M3 names
+  /// a role (a filled button is `primary` under `onPrimary`); everything else
+  /// goes through the named tokens below.
+  ColorScheme get scheme => _scheme ?? seeded(dark);
 
-  Color get ink => dark ? const Color(0xFFF1F5F9) : C.n900;
-  Color get ink2 => dark ? const Color(0xFF94A3B8) : C.n600;
+  /// The scheme Material You would generate from [seed]. Cached: a seed is the
+  /// app's green or the wallpaper's one accent, so this holds a handful.
+  static ColorScheme seeded(bool dark, [Color seed = C.green]) =>
+      _schemes.putIfAbsent(
+          (seed.toARGB32(), dark),
+          () => ColorScheme.fromSeed(
+              seedColor: seed,
+              brightness: dark ? Brightness.dark : Brightness.light));
+  static final _schemes = <(int, bool), ColorScheme>{};
 
-  /// The muted caption ink. Hand-solved to clear 4.5:1 on [card2], the darkest
-  /// (light theme) / lightest (dark theme) surface it can sit on — so it is
-  /// legible on every surface, not just the one it was eyeballed against.
-  /// The values it replaces measured 4.34:1 and 3.21:1 respectively.
-  Color get ink3 => dark ? const Color(0xFF7F8DA0) : const Color(0xFF627188);
+  // The roles each token maps onto. `card` is an elevated card's container,
+  // `card2` the recessed one inside it — the two tonal steps M3 puts between a
+  // page and what sits on it.
+  Color get bg => scheme.surface;
+  Color get card => scheme.surfaceContainerLow;
+  Color get card2 => scheme.surfaceContainerHigh;
+  Color get line => scheme.outlineVariant;
+  Color get track => scheme.surfaceContainerHighest;
+
+  /// The scheme INSIDE a hero card (`HeroSurface`): the one card per screen
+  /// that carries the screen's answer, on the wallpaper's own tonal colour —
+  /// Material 3 Expressive's primary container, softened toward the page so
+  /// the data accents drawn on it still read as themselves. Only the surface
+  /// roles move: [card] is the hero, [card2] the deeper tint (still the worst
+  /// surface for muted ink, so [ink3] and [on] stay solved), and [track] is
+  /// the page's lowest container, so a ring's empty track lifts off the tint
+  /// instead of vanishing into it.
+  static ColorScheme hero(ColorScheme s) => s.copyWith(
+        surfaceContainerLow:
+            Color.lerp(s.surfaceContainerLow, s.primaryContainer, .55),
+        surfaceContainerHigh:
+            Color.lerp(s.surfaceContainerHigh, s.primaryContainer, .8),
+        surfaceContainerHighest: s.surfaceContainerLowest,
+      );
+
+  /// The colour an elevated surface casts.
+  Color get shadow => scheme.shadow;
+
+  Color get ink => scheme.onSurface;
+  Color get ink2 => scheme.onSurfaceVariant;
+
+  /// The muted caption ink: M3's `outline`, pushed toward [ink] until it
+  /// clears 4.5:1 on [card2], the darkest (light) / lightest (dark) surface it
+  /// can sit on. `outline` itself measures about 3.7:1 there — it is drawn for
+  /// borders, not for words — and the hand-picked grey this replaced was the
+  /// 2.20:1 caption the solver exists to stop.
+  Color get ink3 => _solve(scheme.outline, ink, card2, dark);
+
+  @override
+  bool operator ==(Object other) =>
+      other is P && other.dark == dark && other.scheme == scheme;
+  @override
+  int get hashCode => scheme.hashCode;
 
   /// The ink that goes on top of a [fill]. White by construction — [fill]
   /// darkens the accent until white clears AA on it.
@@ -170,9 +225,8 @@ class P {
   /// solver only ever nudges toward the page ink, so clearing the second
   /// surface cannot un-clear the first.
   Color on(Color accent) {
-    final toward = dark ? ink : C.n900;
-    final flat = _solve(accent, toward, card2, dark);
-    return _solve(flat, toward, Color.alphaBlend(wash(accent), card2), dark);
+    final flat = _solve(accent, ink, card2, dark);
+    return _solve(flat, ink, Color.alphaBlend(wash(accent), card2), dark);
   }
 
   /// [accent] rendered as a FILLED surface under [inkOnFill], darkened until
@@ -193,7 +247,7 @@ class P {
     if (dark) {
       return [
         BoxShadow(
-          color: const Color(0xFF000000).withValues(alpha: .32 + level * .06),
+          color: shadow.withValues(alpha: .32 + level * .06),
           blurRadius: 6.0 * level,
           offset: Offset(0, level.toDouble()),
         ),
@@ -201,7 +255,7 @@ class P {
     }
     return [
       BoxShadow(
-        color: C.n900.withValues(alpha: .04 + level * .015),
+        color: shadow.withValues(alpha: .04 + level * .015),
         blurRadius: 5.0 * level,
         offset: Offset(0, level * 1.2),
       ),
@@ -236,8 +290,9 @@ class P {
       }
       out = Color.lerp(c, toward, hi)!;
     }
-    // Bounded: one entry per (accent, brightness) pair actually used, and the
-    // accent set is a compile-time constant.
+    // Bounded: one entry per (accent, surface) pair actually used. The accent
+    // set is a compile-time constant and the surfaces come from the handful of
+    // seeds a process ever sees (the app's green, the wallpaper's accent).
     _cache[key] = out;
     return out;
   }
@@ -358,26 +413,126 @@ class S {
   static const x12 = 48.0;
   static const x16 = 64.0;
 
+  /// The gap between the cards of a connected group (`SurfaceGroup`): wide
+  /// enough to read as a cut, narrow enough to read as one object.
+  static const seam = 2.0;
+
   /// The minimum comfortable target, enforced inside `Pressable`. Apple HIG
   /// and WCAG 2.5.5 both land here.
   static const tap = 44.0;
 }
 
-/// ── RADII ─────────────────────────────────────────────────────────────────
+/// ── RADII ── the Material 3 Expressive shape scale ────────────────────────
+///
+/// extra-small 4 (the inner corners of a connected group) · small 8 (chips) ·
+/// medium 12 (insets inside a card) · large 16 · card 24 (every card) ·
+/// extra-large 28 (dialogs, sheets, the hero) · 32 for the tallest sheets ·
+/// full.
 class R {
+  static const xs = 4.0;
   static const sm = 8.0;
   static const md = 12.0;
   static const lg = 16.0;
-  static const xl = 24.0;
+  static const card = 24.0;
+  static const xl = 28.0;
   static const xxl = 32.0;
   static const pill = 999.0;
 
+  static const rXs = BorderRadius.all(Radius.circular(xs));
   static const rSm = BorderRadius.all(Radius.circular(sm));
   static const rMd = BorderRadius.all(Radius.circular(md));
   static const rLg = BorderRadius.all(Radius.circular(lg));
+  static const rCard = BorderRadius.all(Radius.circular(card));
   static const rXl = BorderRadius.all(Radius.circular(xl));
   static const rXxl = BorderRadius.all(Radius.circular(xxl));
   static const rPill = BorderRadius.all(Radius.circular(pill));
+}
+
+/// ── SHAPES ── the Material 3 Expressive shape library ─────────────────────
+///
+/// The expressive shapes (cookie, clover, burst …) are what an icon sits in,
+/// so an icon reads as a thing with a character rather than a glyph in a
+/// rounded square. All of them are one curve: a circle whose radius swings in
+/// and out [lobes] times by [depth] of itself. That is not the library's own
+/// vertex-and-rounding construction, and the shapes are close cousins rather
+/// than copies — ponytail: one polar formula instead of a port of
+/// androidx.graphics.shapes; a shape it cannot draw (gem, arch, slanted
+/// square) would need that port.
+class Blob extends OutlinedBorder {
+  final int lobes;
+  final double depth;
+
+  /// Turned by this fraction of one lobe, so a 4-lobed clover can sit on its
+  /// leaves or on its notches.
+  final double turn;
+
+  const Blob(this.lobes, this.depth, {this.turn = 0, super.side});
+
+  /// A soft nine-scallop circle: avatars, the calmest badge.
+  static const cookie = Blob(9, .055);
+
+  /// Four deep leaves: insights, things the app noticed.
+  static const clover = Blob(4, .16, turn: .5);
+
+  /// Eight shallow points: things to do.
+  static const sunny = Blob(8, .07);
+
+  /// Twelve sharper points: the shape that says "look here".
+  static const burst = Blob(12, .09);
+
+  /// The plain circle, for where a shape must not editorialise.
+  static const circle = Blob(0, 0);
+
+  Path _path(Rect r) {
+    final c = r.center, rx = r.width / 2, ry = r.height / 2;
+    final path = Path();
+    const n = 144;
+    for (var i = 0; i <= n; i++) {
+      final a = 2 * math.pi * i / n - math.pi / 2;
+      final k = (1 + depth * math.cos(lobes * (a + math.pi / 2) + turn * 2 * math.pi)) /
+          (1 + depth);
+      final o = Offset(c.dx + rx * k * math.cos(a), c.dy + ry * k * math.sin(a));
+      i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+    }
+    return path..close();
+  }
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(side.strokeInset));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width == 0) return;
+    canvas.drawPath(_path(rect.deflate(side.strokeInset / 2)), side.toPaint());
+  }
+
+  @override
+  Blob copyWith({BorderSide? side}) =>
+      Blob(lobes, depth, turn: turn, side: side ?? this.side);
+
+  @override
+  Blob scale(double t) => Blob(lobes, depth, turn: turn, side: side.scale(t));
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is Blob && a.lobes == lobes
+      ? Blob(lobes, a.depth + (depth - a.depth) * t,
+          turn: a.turn + (turn - a.turn) * t, side: BorderSide.lerp(a.side, side, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Blob &&
+      other.lobes == lobes &&
+      other.depth == depth &&
+      other.turn == turn &&
+      other.side == side;
+
+  @override
+  int get hashCode => Object.hash(lobes, depth, turn, side);
 }
 
 /// ── MOTION ── one gate, no exceptions ─────────────────────────────────────
@@ -501,18 +656,22 @@ class _Gated extends PageTransitionsBuilder {
   }
 }
 
-ThemeData buildTheme(Brightness b) {
-  final p = P(b == Brightness.dark);
+/// The app's Material 3 theme, generated from [seed]: the wallpaper's accent
+/// on Android 12+ (Material You), [C.green] everywhere else.
+///
+/// Flutter's own Material widgets (dialogs, sheets, snack bars, switches, text
+/// fields, progress indicators) read the scheme directly; lib/ui2's
+/// components read the same scheme through [P]. Ink ripples are the platform
+/// default — sparkle on Android, ripple elsewhere — and `Pressable` draws the
+/// same splash for the app's own controls.
+ThemeData buildTheme(Brightness b, {Color? seed}) {
+  final scheme = P.seeded(b == Brightness.dark, seed ?? C.green);
+  final p = P.from(scheme);
   final primary = p.fill(C.blue);
   return ThemeData(
-    brightness: b,
-    scaffoldBackgroundColor: p.bg,
-    colorScheme:
-        ColorScheme.fromSeed(seedColor: C.green, brightness: b, surface: p.card),
+    colorScheme: scheme,
     fontFamily: '.SF Pro Text',
     fontFamilyFallback: const ['Manrope'],
-    splashFactory: NoSplash.splashFactory,
-    highlightColor: const Color(0x00000000),
     timePickerTheme: TimePickerThemeData(
       backgroundColor: p.card,
       shape: const RoundedRectangleBorder(borderRadius: R.rXl),
@@ -556,6 +715,14 @@ ThemeData buildTheme(Brightness b) {
       cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.ink2),
       confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.on(C.blue)),
     ),
+    // Material 3's 2024 progress indicators and slider (the expressive
+    // generation): rounded ends, a gap between value and track, a stop dot,
+    // and the slider's bar handle. `year2023: false` IS the documented opt-in;
+    // it is marked deprecated only because the default will flip to it.
+    // ignore: deprecated_member_use
+    progressIndicatorTheme: const ProgressIndicatorThemeData(year2023: false),
+    // ignore: deprecated_member_use
+    sliderTheme: const SliderThemeData(year2023: false),
     pageTransitionsTheme: PageTransitionsTheme(builders: {
       for (final e in const PageTransitionsTheme().builders.entries)
         e.key: _Gated(e.value),

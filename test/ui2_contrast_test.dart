@@ -186,6 +186,66 @@ void main() {
     expect(identical(p.on(C.purple), first) || p.on(C.purple) == first, isTrue);
   });
 
+  // Material You generates the scheme from the wallpaper, so the floor has to
+  // hold for a seed of any hue, not only the app's green: a sweep around the
+  // wheel plus a grey wallpaper (no chroma at all). Each pair below is one a
+  // component draws — the inks on the three surfaces, the accents through
+  // P.on(), a filled / tonal / destructive button, a selected chip, the
+  // navigation bar, a text-button action.
+  group('Material You: every drawn pair clears AA from any wallpaper seed', () {
+    const seeds = {
+      'green': C.green, 'red': C.red, 'orange': C.orange, 'yellow': C.yellow,
+      'teal': C.teal, 'blue': C.blue, 'purple': C.purple, 'pink': C.pink,
+      'grey': Color(0xFF808080),
+    };
+    for (final seed in seeds.entries) {
+      for (final (dark, hero) in [(false, false), (true, false), (false, true), (true, true)]) {
+        // `hero`: inside a HeroSurface, whose scheme moves the surface roles
+        // onto the tonal tint — every ink drawn there must clear it too.
+        final name = '${seed.key} ${dark ? 'dark' : 'light'}${hero ? ' hero' : ''}';
+        test(name, () {
+          final base = P.seeded(dark, seed.value);
+          final p = P.from(hero ? P.hero(base) : base);
+          final s = p.scheme;
+          final surfaces = {
+            'bg': p.bg, 'card': p.card, 'card2': p.card2,
+            'nav bar': s.surfaceContainer,
+          };
+          final pairs = <String, (Color, Color)>{
+            for (final sf in surfaces.entries) ...{
+              'ink on ${sf.key}': (p.ink, sf.value),
+              'ink2 on ${sf.key}': (p.ink2, sf.value),
+              'ink3 on ${sf.key}': (p.ink3, sf.value),
+              'primary action on ${sf.key}': (s.primary, sf.value),
+              for (final a in C.all)
+                'on(#${a.toARGB32().toRadixString(16)}) on ${sf.key}':
+                    (p.on(a), sf.value),
+            },
+            'filled button': (s.onPrimary, s.primary),
+            'tonal button / selected chip / nav indicator':
+                (s.onSecondaryContainer, s.secondaryContainer),
+            'destructive button': (s.onError, s.error),
+            'destructive tonal button': (s.onErrorContainer, s.errorContainer),
+          };
+          final low = [
+            for (final e in pairs.entries)
+              if (P.contrast(e.value.$1, e.value.$2) < _aa)
+                '${e.key}: ${P.contrast(e.value.$1, e.value.$2).toStringAsFixed(2)}:1',
+          ];
+          expect(low, isEmpty, reason: name);
+        });
+      }
+    }
+
+    test('P.of reads the theme the app built from the seed', () {
+      final scheme = buildTheme(Brightness.dark, seed: C.purple).colorScheme;
+      expect(P.from(scheme).card, P.seeded(true, C.purple).surfaceContainerLow);
+      expect(P.from(scheme).dark, isTrue);
+      expect(P.from(scheme), P.from(P.seeded(true, C.purple)));
+      expect(P.from(scheme), isNot(P.from(P.seeded(true, C.green))));
+    });
+  });
+
   group('reduced motion collapses every duration', () {
     testWidgets('motion() returns zero and animate() returns finished',
         (tester) async {

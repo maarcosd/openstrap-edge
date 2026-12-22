@@ -752,7 +752,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         builder: (c, _) => ListView(padding: pad, children: [
       ScreenTitle(l?.healthTitle ?? 'Health',
           trailing: const ProfileAvatar(accent: C.domHealth)),
-      SubTabs(_tabsOf(l), _tab, _select, color: C.blue),
+      SubTabs(_tabsOf(l), _tab, _select),
       const SizedBox(height: S.x5),
       if (_loading && _d == null)
         const Padding(
@@ -1084,7 +1084,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ],
           ]),
         ),
-      for (final g in gaps) ...[const SizedBox(height: S.x3), g],
+      if (gaps.isNotEmpty) ...[const SizedBox(height: S.x3), SurfaceGroup(gaps)],
       // The active wearable's heart rows, each with its class, source line
       // and reason. Nothing on a WHOOP-only install, nor when handed data.
       if (widget.data == null) const WearableCells(kHealthWearableRows),

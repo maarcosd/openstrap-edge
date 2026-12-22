@@ -833,14 +833,13 @@ class _MetricDetailState extends State<MetricDetail> {
             'You have ${d.daysAvailable}.';
   }
 
-  Widget _ranges(BuildContext c, MetricData d, Color color) {
+  Widget _ranges(BuildContext c, MetricData d) {
     final p = P.of(c);
     final n = _offered(d);
     final note = _lockedNote(c, d);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SubTabs(_labelsOf(c).sublist(0, n), _range.clamp(0, n - 1),
-          (i) => setState(() => (_range = i, _pick = null, _device = null)),
-          color: color),
+          (i) => setState(() => (_range = i, _pick = null, _device = null))),
       if (note != null) ...[
         const SizedBox(height: S.x2),
         Text(note, style: F.over.copyWith(color: p.ink3)),
@@ -989,7 +988,7 @@ class _MetricDetailState extends State<MetricDetail> {
         ),
       ] else if (vals.isEmpty) ...[
         if (!_loading) ...[
-          _ranges(c, d, spec.color),
+          _ranges(c, d),
           const SizedBox(height: S.x5),
         ],
         if (_loading)
@@ -1047,7 +1046,7 @@ class _MetricDetailState extends State<MetricDetail> {
         const SizedBox(height: S.x5),
         if (!_failed) investigateRow(c, () => go(c, Investigate(widget.metricKey))),
       ] else ...[
-        _ranges(c, d, spec.color),
+        _ranges(c, d),
         const SizedBox(height: S.x5),
         _hero(c, spec, all, series, vals, win, d.wear, d.algoBreaks, d),
         // Today's count against the goal set on this screen's own edit
@@ -1367,7 +1366,6 @@ class _MetricDetailState extends State<MetricDetail> {
             options: d.sources,
             selected: _device,
             onSelect: (id) => setState(() => _device = id),
-            color: spec.color,
           ),
           const SizedBox(height: S.x2),
           Row(children: [
@@ -2222,17 +2220,27 @@ List<Widget> dayNavRow(
 /// A plain door onto another screen. Deliberately quiet: a doorway is not a
 /// card, and a metric screen that grows a second loud card stops having a
 /// headline.
+///
+/// An M3 Expressive list item: the icon in a tonal cookie, the card corner —
+/// or its slot's when the doors on a screen sit in a [SurfaceGroup], which is
+/// why the shape is read from the row's own context and not the caller's.
 Widget detailLinkRow(BuildContext c, IconData icon, String title, String sub,
+        VoidCallback onTap) =>
+    Builder(builder: (c) => _detailLinkRow(c, icon, title, sub, onTap));
+
+Widget _detailLinkRow(BuildContext c, IconData icon, String title, String sub,
     VoidCallback onTap) {
   final p = P.of(c);
+  final radius = SurfaceGroup.radiusOf(c);
   return Pressable(
     onTap: onTap,
     semanticLabel: '$title: $sub',
+    radius: radius,
     child: Container(
-      padding: const EdgeInsets.all(S.x4),
-      decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
+      padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+      decoration: BoxDecoration(color: p.card2, borderRadius: radius),
       child: Row(children: [
-        Icon(icon, size: 17, color: p.ink3),
+        ShapeIcon(icon),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

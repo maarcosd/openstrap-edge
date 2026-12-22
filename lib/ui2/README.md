@@ -44,17 +44,64 @@ overflowing on a real duration.
 final p = P.of(context);   // first line of every build()
 ```
 
+### Material You
+
+The app is Material 3 with dynamic colour. `buildTheme(brightness, seed:)`
+generates the `ColorScheme` from a seed: the wallpaper's accent on Android 12+
+(`ThemeController.seed`, read over the `openstrap/system_colors` channel after
+the first frame and on every resume), `C.green` everywhere else. `P.of(context)`
+reads that scheme, so every surface and ink below is an M3 colour **role**, and
+the chrome follows the user's wallpaper. The accents in `C` do not: a sleep stage
+or a zone is information, and information does not change hue with the
+wallpaper.
+
+`const P(dark)` is the green-seeded scheme, for painters and tests with no theme.
+`P.seeded(dark, seed)` builds any other; `p.scheme` is the raw `ColorScheme` for
+the roles M3 names directly (a filled button is `primary` under `onPrimary`).
+
+### Material 3 Expressive
+
+On top of the roles, the look is M3 **Expressive**: bigger shapes, connected
+groups, a tonal hero, shapes on icons, shapes that move.
+
+- **Hero.** `P.hero(scheme)` is the scheme inside a `HeroSurface`: the surface
+  roles move onto the wallpaper's primary container (softened toward the page),
+  the inks do not. One per screen, for the screen's answer — Home's rings, the
+  night's total, the recovery ring, the strain chart. Build the content from a
+  context INSIDE the hero (a `Builder`), so `P.of` hands it the hero's `ink3`
+  and `on()`; `test/ui2_contrast_test.dart` sweeps every seed with and without
+  the hero.
+- **Shapes.** `Blob.cookie/clover/sunny/burst/circle` are the expressive shape
+  library as one polar curve; `ShapeIcon` puts an icon in one on a tonal fill
+  (an accent's wash, or `secondaryContainer` for a place). Signal cards use the
+  cookie, insights the clover, actions the sunny, doors and settings the
+  circle, the avatar the cookie.
+- **Groups.** `SurfaceGroup([...])` connects cards that belong together: 2 pt
+  seams, the group's outer corners a card's, the inner ones 4 pt. `Surface` and
+  `detailLinkRow` read their slot through `SurfaceGroup.radiusOf`. Settings
+  lists, Health's absences and Home's plan + briefing are groups.
+- **Motion in shape.** `BigButton` squares off under the finger (stadium ↔
+  rounded rectangle, read through `Pressable.pressedOf`); the selected `SubTabs`
+  chip rounds into a stadium. Both ride the M3 emphasized-decelerate curve and
+  the motion gate.
+- **2024 indicators.** The theme turns on the 2024 progress indicators and
+  slider (gap, stop dot, bar handle); `ZoneRows` draws its bars the same way.
+
 ### Surfaces and ink (both themes, always)
 
-| Token | What it is |
-|---|---|
-| `p.bg` | page background |
-| `p.card` / `p.card2` | raised card / recessed card |
-| `p.line` / `p.track` | hairline / progress track |
-| `p.ink` | primary text |
-| `p.ink2` | secondary text |
-| `p.ink3` | muted / caption text — **still clears 4.5:1 on every surface** |
-| `p.el(int level)` | `List<BoxShadow>`; `0` = flat |
+| Token | M3 role | What it is |
+|---|---|---|
+| `p.bg` | `surface` | page background |
+| `p.card` / `p.card2` | `surfaceContainerLow` / `…High` | elevated card / recessed card |
+| `p.line` / `p.track` | `outlineVariant` / `surfaceContainerHighest` | hairline / progress track |
+| `p.ink` | `onSurface` | primary text |
+| `p.ink2` | `onSurfaceVariant` | secondary text |
+| `p.ink3` | `outline`, solved | muted / caption text — **still clears 4.5:1 on every surface** |
+| `p.el(int level)` | `shadow` | `List<BoxShadow>`; `0` = flat |
+
+`ink3` is M3's `outline` pushed toward `ink` until it clears 4.5:1 on `card2`;
+raw `outline` measures about 3.7:1 there. `ui2_contrast_test.dart` sweeps every
+drawn pair across seeds of every hue (and a grey wallpaper) in both themes.
 
 ### Accents — never raw
 
@@ -84,9 +131,13 @@ change.**
 
 ### Spacing and radii
 
-`S.x1` 4 → `S.x16` 64 on a 4 pt grid, plus `S.tap` = 44.
-`R.rSm/rMd/rLg/rXl/rXxl/rPill` are `BorderRadius`; `R.sm/md/lg/…` the raw
-doubles when a painter needs one.
+`S.x1` 4 → `S.x16` 64 on a 4 pt grid, plus `S.tap` = 44 and `S.seam` = 2 (the
+cut inside a `SurfaceGroup`).
+`R.rXs/rSm/rMd/rLg/rCard/rXl/rXxl/rPill` are `BorderRadius`; `R.xs/sm/md/…` the
+raw doubles when a painter needs one. They are the M3 Expressive shape scale:
+extra-small 4 (a group's inner corners), small 8 (chips), medium 12 (insets
+inside a card), large 16, card 24 (every card), extra-large 28 (the hero,
+dialogs, sheets), 32, full.
 
 ### Motion
 
@@ -106,15 +157,26 @@ all of them to zero at this one gate. Never start a `repeat()`.
 ### Pressable — the only gesture primitive
 
 ```dart
-Pressable({required Widget child, VoidCallback? onTap, String? semanticLabel})
+Pressable({required Widget child, VoidCallback? onTap, String? semanticLabel,
+           BorderRadius radius = R.rMd, EdgeInsets inkInset = EdgeInsets.zero})
 
 Scrubber({required double? value, required ValueChanged<double> onChanged,
           required String label, required String Function(double) describe,
           required Widget child, double step = .05})
 ```
 
-`Pressable` applies the 44 pt minimum and gates its press animation. Pass
-`semanticLabel` for anything without visible text. **There is no `expand`** —
+`Pressable` applies the 44 pt minimum and draws Material's press feedback: a
+pressed state layer (the content colour at 10%) and the theme's ink splash
+(sparkle on Android, ripple elsewhere), clipped to `radius`. The splash is
+motion, so Reduce Motion keeps only the state layer. `inkInset` keeps the ink on
+a visual smaller than its hit box (a 32 pt chip in a 44 pt row). Pass
+`semanticLabel` for anything without visible text.
+
+The guides find controls as `Pressable`s, tabs as the `Pressable`s of
+`_TabBar`, and cards as `Surface`s, which is why the M3 components here are
+drawn on these primitives rather than swapped for Flutter's `NavigationBar`,
+`FilterChip` or `FilledButton`. Flutter's own dialogs, sheets, snack bars,
+switches and text fields are stock M3 and read the same scheme. **There is no `expand`** —
 it used to drop the constraint entirely and the doc comment claimed a hit slop
 that did not exist.
 
@@ -176,6 +238,11 @@ Surface({required Widget child, EdgeInsets pad = EdgeInsets.all(S.x4),
          String? semanticLabel})
 
 Section(String title, Widget child, {String? action, VoidCallback? onAction})
+
+SurfaceGroup(List<Widget> children)           // connected cards
+HeroSurface({required Widget child, EdgeInsets pad = EdgeInsets.all(S.x5)})
+ShapeIcon(IconData icon, {Color? color, Blob shape = Blob.cookie,
+          double size = 40})
 ```
 
 ### The seven card jobs
@@ -279,7 +346,7 @@ zero. Do not add one.
 
 ```dart
 SubTabs(List<String> items, int index, ValueChanged<int> onTap,
-        {Color color = C.green})
+        {Set<int> disabled = const {}})
 ScreenTitle(String title, {Widget? trailing})
 Pill(String text, Color color, {IconData? icon})
 BigButton(String label, {IconData? icon, Color color = C.green,
@@ -287,6 +354,23 @@ BigButton(String label, {IconData? icon, Color color = C.green,
 NavBar(String title, {String sub = '', Widget? trailing,
                       VoidCallback? onBack})
 ```
+
+Each is an M3 component:
+
+| Component | M3 | Colours |
+|---|---|---|
+| `Surface` | elevated card, 24 pt corner (its slot's in a `SurfaceGroup`) | `card`, level-1 shadow |
+| `HeroSurface` | the tonal hero card, 28 pt corner | `P.hero`: the primary container, softened |
+| `SubTabs` | filter chips, 32 pt in a 44 pt row | selected `secondaryContainer` and a stadium, heavier weight; rest outlined at 8 pt. No leading check: chips keep the old pill widths, so the guide can still reach a parked row's first chip |
+| `BigButton` | filled button (stadium, squares off while pressed); `soft` = tonal | `primary` / `secondaryContainer`; `color: C.red` = the `error` pair; no `onTap` = `card2`/`ink3` |
+| `NavBar` | medium top app bar | back arrow on the 64 pt bar, the title under it at headline size; folds into the bar once the page scrolls (Scaffold's scroll observer), and is always folded in a fixed-height slot or inside the list it scrolls with |
+| `ScreenTitle` | large title | display size |
+| `Pill` | chip shape (8 pt) | keeps its accent: a status colour is information |
+| `Section` action | text button | `primary` |
+| shell tabs | navigation bar | `surfaceContainer`, `secondaryContainer` indicator |
+
+Only `C.red` changes a `BigButton`; any other accent draws the primary, because
+a button is chrome and chrome takes the user's colours.
 
 ---
 
@@ -456,7 +540,8 @@ enum ShellDomain { today, sleep, activity, health }
   // .label · .icon · .accent
 ```
 
-Tabs build lazily and are kept alive after first visit. **There is no fifth
+The tab bar is an M3 navigation bar (see Chrome). Tabs build lazily and are
+kept alive after first visit. **There is no fifth
 tab.** Anything that feels like one is a section or a pushed screen inside
 the domain that owns it: Nutrition is pushed from Activity, Wellness (mind,
 habits, medication, cycle) from Health. Profile is `ProfileAvatar` in every

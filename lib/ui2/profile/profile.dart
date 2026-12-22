@@ -102,8 +102,7 @@ class SetRow extends StatelessWidget {
             width: 32,
             height: 32,
             alignment: Alignment.center,
-            decoration:
-                BoxDecoration(color: p.wash(accent), borderRadius: R.rSm),
+            decoration: ShapeDecoration(color: p.wash(accent), shape: Blob.circle),
             child: glyph != null
                 ? glyph!(p.on(accent))
                 : Icon(icon, size: 16, color: p.on(accent)),
@@ -205,22 +204,21 @@ class OnOffSwitch extends StatelessWidget {
   }
 }
 
-/// A titled card of [SetRow]s, hairline-separated.
-Widget settingsGroup(BuildContext c, String title, List<Widget> rows) {
-  final p = P.of(c);
-  return Section(
-    title,
-    Surface(
-      pad: const EdgeInsets.symmetric(horizontal: S.x4),
-      child: Column(children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          rows[i],
-          if (i < rows.length - 1) Divider(color: p.line, height: 1),
-        ],
+/// A titled, connected group of [SetRow]s — Material 3 Expressive's grouped
+/// list: each row its own card, cut from the next by a seam instead of a
+/// hairline.
+Widget settingsGroup(BuildContext c, String title, List<Widget> rows) =>
+    Section(
+      title,
+      SurfaceGroup([
+        for (final r in rows)
+          Surface(
+            elevation: 0,
+            pad: const EdgeInsets.symmetric(horizontal: S.x4),
+            child: r,
+          ),
       ]),
-    ),
-  );
-}
+    );
 
 /// Push a screen, keeping the enclosing domain accent. Returns when it pops,
 /// so a caller whose own numbers the pushed screen can change is able to
@@ -307,7 +305,9 @@ class AvatarCircle extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: p.fill(accent)),
+      // The expressive cookie, not a circle: the one shape on the page that
+      // is a person rather than a number.
+      decoration: ShapeDecoration(shape: Blob.cookie, color: p.fill(accent)),
       child: initial.isEmpty
           ? Icon(LucideIcons.user, size: size * .45, color: p.inkOnFill)
           : ExcludeSemantics(
@@ -336,7 +336,8 @@ class AvatarCircle extends StatelessWidget {
         .round();
     // No accent fill behind the photo: the antialiased clip edge blended it
     // in as a coloured ring.
-    return ClipOval(
+    return ClipPath(
+      clipper: const ShapeBorderClipper(shape: Blob.cookie),
       child: Image(
         image: ResizeImage(
           FileImage(File(photo)),

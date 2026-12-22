@@ -716,56 +716,49 @@ class _CoachScreenState extends State<CoachScreen> {
         padding: pad,
         children: [
           const SizedBox(height: S.x2),
-          Surface(
-            color: p.wash(kCoachAccent),
-            elevation: 0,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l?.coachIntroBody ??
-                      'Ask about anything the app measures, and it can log food, '
-                          'water, workouts, doses and how you felt — always asking '
-                          'first.',
-                  style: F.body.copyWith(color: p.ink, height: 1.45),
-                ),
-              ],
-            ),
+          // The screen's answer to "what is this?": its hero card.
+          HeroSurface(
+            child: Builder(builder: (c) {
+              final p = P.of(c);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const ShapeIcon(LucideIcons.sparkles,
+                      shape: Blob.burst, size: S.x12),
+                  const SizedBox(height: S.x4),
+                  Text(
+                    l?.coachIntroBody ??
+                        'Ask about anything the app measures, and it can log food, '
+                            'water, workouts, doses and how you felt — always asking '
+                            'first.',
+                    style: F.t2.copyWith(color: p.ink, height: 1.35),
+                  ),
+                ],
+              );
+            }),
           ),
           Section(
             l?.coachTryAsking ?? 'Try asking',
-            Surface(
-              pad: const EdgeInsets.symmetric(vertical: S.x1),
-              child: Column(
-                children: [
-                  for (final s in _starters(c))
-                    Pressable(
-                      onTap: () => _send(s),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: S.x4,
-                          vertical: S.x3,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                s,
-                                style: F.body.copyWith(color: p.ink2),
-                              ),
-                            ),
-                            Icon(
-                              LucideIcons.chevronRight,
-                              size: 16,
-                              color: p.ink3,
-                            ),
-                          ],
-                        ),
+            SurfaceGroup([
+              for (final s in _starters(c))
+                Surface(
+                  elevation: 0,
+                  pad: const EdgeInsets.symmetric(
+                    horizontal: S.x4,
+                    vertical: S.x3,
+                  ),
+                  onTap: () => _send(s),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(s, style: F.body.copyWith(color: p.ink)),
                       ),
-                    ),
-                ],
-              ),
-            ),
+                      const SizedBox(width: S.x2),
+                      Icon(LucideIcons.arrowUpRight, size: 18, color: p.ink3),
+                    ],
+                  ),
+                ),
+            ]),
           ),
         ],
       );
@@ -774,8 +767,27 @@ class _CoachScreenState extends State<CoachScreen> {
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
       itemCount: _items.length,
-      itemBuilder: (_, i) =>
-          _bubbles.putIfAbsent(_items[i], () => _Bubble(item: _items[i])),
+      itemBuilder: (_, i) {
+        final it = _items[i];
+        // The coach's mark opens each answer: the first thing after a
+        // question that is not an error.
+        final opens = it.kind != CoachItemKind.user &&
+            it.kind != CoachItemKind.error &&
+            (i == 0 || _items[i - 1].kind == CoachItemKind.user);
+        final bubble = _bubbles.putIfAbsent(it, () => _Bubble(item: it));
+        if (!opens) return bubble;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: S.x2),
+              child: ShapeIcon(LucideIcons.sparkles,
+                  color: kCoachAccent, shape: Blob.sunny, size: S.x8),
+            ),
+            bubble,
+          ],
+        );
+      },
     );
   }
 
@@ -832,6 +844,13 @@ class _CoachScreenState extends State<CoachScreen> {
         Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.only(left: S.x1, right: S.x4),
+            decoration: BoxDecoration(color: p.card2, borderRadius: R.rXl),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
         // Apple's on-device model reads text only.
         if (!c.watch<CoachConfig>().usesApple) ...[
           Pressable(
@@ -851,19 +870,11 @@ class _CoachScreenState extends State<CoachScreen> {
               ),
             ),
           ),
-          const SizedBox(width: S.x1),
-        ],
+        ] else
+          const SizedBox(width: S.x3),
         Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: S.x4,
-              vertical: S.x2,
-            ),
-            decoration: BoxDecoration(
-              color: p.card,
-              borderRadius: R.rXl,
-              border: Border.all(color: p.line),
-            ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x3),
             child: Semantics(
               label: l?.coachAskLabel ?? 'Ask the coach',
               textField: true,
@@ -886,15 +897,19 @@ class _CoachScreenState extends State<CoachScreen> {
             ),
           ),
         ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(width: S.x2),
         Pressable(
           semanticLabel: l?.coachSendLabel ?? 'Send',
           onTap: _busy ? null : () => _send(_input.text),
           child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
+            width: S.x12,
+            height: S.x12,
+            decoration: ShapeDecoration(
+              shape: _busy ? Blob.circle : Blob.cookie,
               color: _busy ? p.card2 : p.fill(kCoachAccent),
             ),
             child: Icon(
@@ -959,8 +974,15 @@ class _Bubble extends StatelessWidget {
               vertical: S.x3,
             ),
             decoration: BoxDecoration(
-              color: p.wash(kCoachAccent),
-              borderRadius: R.rLg,
+              color: p.scheme.primaryContainer,
+              // Material 3 Expressive's message shape: round, but for the
+              // corner that points at who said it.
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(R.card),
+                topRight: Radius.circular(R.card),
+                bottomLeft: Radius.circular(R.card),
+                bottomRight: Radius.circular(R.xs),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -980,7 +1002,8 @@ class _Bubble extends StatelessWidget {
                     const SizedBox(height: S.x2),
                   Text(
                     item.text!,
-                    style: F.body.copyWith(color: p.ink, height: 1.4),
+                    style: F.body.copyWith(
+                        color: p.scheme.onPrimaryContainer, height: 1.4),
                   ),
                 ],
               ],
@@ -1101,10 +1124,10 @@ class _MenuRow extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: S.x3),
+        padding: const EdgeInsets.symmetric(vertical: S.x2),
         child: Row(
           children: [
-            Icon(icon, size: 17, color: p.ink3),
+            ShapeIcon(icon, shape: Blob.circle, size: S.x10),
             const SizedBox(width: S.x3),
             Expanded(
               child: Column(

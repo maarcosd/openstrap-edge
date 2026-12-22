@@ -280,7 +280,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       children: [
         if (!widget.page)
           ScreenTitle(l?.nutritionTitle ?? 'Nutrition', trailing: logFood),
-        SubTabs(_tabs(c), _tab, (i) => setState(() => _tab = i), color: C.domFood),
+        SubTabs(_tabs(c), _tab, (i) => setState(() => _tab = i)),
         const SizedBox(height: S.x5),
         if (_loading)
           const Center(child: CircularProgressIndicator())

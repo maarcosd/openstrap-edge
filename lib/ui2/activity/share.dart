@@ -373,7 +373,6 @@ class _ShareSheetState extends State<ShareSheet> {
                       setState(() => _format = PosterFormat.values[i]);
                       _ensureMap();
                     },
-                    color: r.activity.color,
                   ),
                   const SizedBox(height: S.x6),
                   Text(l?.activitySharePhotoHeader ?? 'YOUR PHOTO',

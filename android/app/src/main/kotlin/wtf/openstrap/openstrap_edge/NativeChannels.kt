@@ -35,6 +35,7 @@ import io.flutter.plugin.common.MethodChannel
 object NativeChannels {
     private const val EDGE_TRACKING_CHANNEL = "openstrap/edge_tracking"
     private const val DEVICE_ACTIONS_CHANNEL = "openstrap/device_actions"
+    private const val SYSTEM_COLORS_CHANNEL = "openstrap/system_colors"
     private const val ANDROID_BG_CHANNEL = "openstrap/android_background"
     private const val BLE_NATIVE_CHANNEL = "openstrap/ble_native"
     private const val STORAGE_CHANNEL = "openstrap/storage"
@@ -219,6 +220,21 @@ object NativeChannels {
                             }
                         )
                     }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Material You: the wallpaper's accent, which lib/theme/theme_controller.dart
+        // seeds the app's colour scheme from. Android 12+ only; null below, where the
+        // app keeps its own green.
+        MethodChannel(engine.dartExecutor.binaryMessenger, SYSTEM_COLORS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "accent" -> result.success(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                            app.getColor(android.R.color.system_accent1_500)
+                        else null
+                    )
                     else -> result.notImplemented()
                 }
             }
