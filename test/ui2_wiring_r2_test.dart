@@ -857,10 +857,16 @@ void main() {
       expect(find.byIcon(LucideIcons.settings), findsNothing);
     });
 
-    testWidgets('a configured coach: the chip asks it', (t) async {
+    testWidgets('a configured coach: a floating button asks it', (t) async {
       await t.pumpWidget(frame(true));
       expect(find.byIcon(LucideIcons.sparkles), findsOneWidget);
-      expect(find.text('Ask the coach'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ask the coach'), findsOneWidget);
+      expect(find.text('Set up the coach'), findsNothing);
+      // Bottom-right of Home, over the list rather than inside it.
+      final home = t.getRect(find.byType(HomeScreen));
+      final fab = t.getRect(find.byIcon(LucideIcons.sparkles));
+      expect(fab.center.dx, greaterThan(home.center.dx));
+      expect(home.bottom - fab.bottom, lessThan(56));
     });
   });
 
