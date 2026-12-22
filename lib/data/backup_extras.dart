@@ -38,6 +38,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
+  'shadow_mode_v1': 'whether the official app shares the band on this phone; '
+      'restored elsewhere it would stop this app draining the band',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
