@@ -242,8 +242,17 @@ const _kEraseGrow = 1.0;
 /// True for a widget that paints something no text line describes (a chart, a
 /// ring, an image). The single definition: the plan covers these with `block`s
 /// and the guide view keeps its tap pill off the ones that stay legible.
+///
+/// A CustomPaint with only a foreground painter is not one: that is a
+/// Material's shape border (every Pressable's transparent ink layer has one),
+/// which paints nothing.
+// ponytail: lib/ui2 draws every chart and ring with `painter` (a GuidePlot
+// still counts either way); a chart drawn as a foreground-only painter would
+// need a marker here instead.
 bool paintsVisual(Widget w, RenderObject ro) =>
-    (w is CustomPaint && (w.painter != null || w.foregroundPainter != null)) || ro is RenderImage;
+    (w is CustomPaint &&
+        (w.painter != null || w.foregroundPainter is GuidePlot)) ||
+    ro is RenderImage;
 
 /// The theme at [e], read without registering a dependency (tree inspection must
 /// not rebuild the inspected elements, which may themselves be inherited).

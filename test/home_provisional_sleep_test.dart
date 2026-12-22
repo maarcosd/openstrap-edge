@@ -784,7 +784,8 @@ void main() {
 
     testWidgets('Vitals only rings show provisional vitals greyed', (t) async {
       await _pump(t, vitals(provisional: true), noScores: true);
-      final p = P.of(t.element(find.byType(RingTrio)));
+      // The rings sit on the hero card, which has its own palette.
+      final p = P.of(t.element(find.text('52 bpm')));
       expect(find.text('52 bpm'), findsOneWidget);
       expect(find.text('48 ms'), findsOneWidget);
       expect(find.text('Last night is still being worked out.'), findsNothing);

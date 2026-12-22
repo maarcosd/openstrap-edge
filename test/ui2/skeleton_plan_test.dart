@@ -69,7 +69,7 @@ void main() { group('what becomes a shape', () {
       // why: visuals are blocks "at the exact rects"; a block at the card rect
       // (or missing) would hide the card's own padding or misplace the chart.
       final p = await _plan(t, keepTexts: ['C one']);
-      final paint = _r(t, find.descendant(of: find.byKey(_cardB), matching: find.byType(CustomPaint)).last);
+      final paint = _r(t, find.descendant(of: find.byKey(_cardB), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is SkPainter)));
       final block = _of(p, SkeletonKind.block).single; expect(block.rect.left, closeTo(paint.left, 0.5));
       expect(block.rect.top, closeTo(paint.top, 0.5)); expect(block.rect.size.width, closeTo(200, 0.5));
       expect(block.rect.size.height, closeTo(40, 0.5)); });

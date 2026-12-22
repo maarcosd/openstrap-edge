@@ -3894,10 +3894,18 @@ class _NavBarState extends State<NavBar> {
   // A bar handed a FIXED height (a toolbar slot, a Positioned) has no room
   // for the large title, so it is the folded bar from the start; the large
   // title is for a bar laid out at its own height, in a column or a list.
+  // A short screen (a split screen, a landscape phone) is folded too: there
+  // the large title would take the room a page that never scrolls (the
+  // stopwatch) needs for its content.
   @override
   Widget build(BuildContext c) => LayoutBuilder(
-    builder: (c, k) => _bar(c, big: !_folded && !k.hasBoundedHeight),
+    builder: (c, k) => _bar(c,
+        big: !_folded &&
+            !k.hasBoundedHeight &&
+            MediaQuery.sizeOf(c).height >= _kBigTitleMinScreen),
   );
+
+  static const double _kBigTitleMinScreen = 560;
 
   Widget _bar(BuildContext c, {required bool big}) {
     final p = P.of(c);

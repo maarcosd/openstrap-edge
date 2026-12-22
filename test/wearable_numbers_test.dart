@@ -686,7 +686,7 @@ void main() {
       await _pump(
           t,
           const SizedBox(
-              height: 4000,
+              height: 6000,
               child: MoreSettingsView(version: '1', devMode: true)));
       expect(find.text('Wearable numbers'), findsOneWidget);
       expect(find.text('Garmin watch'), findsOneWidget);

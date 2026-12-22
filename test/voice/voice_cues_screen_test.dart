@@ -203,6 +203,9 @@ void main() {
     await t.tap(find.text('More languages'));
     await t.pumpAndSettle();
     expect(find.text('Français'), findsOneWidget);
+    // The taller title bar and cards can put the row below an 800×600 fold.
+    await t.ensureVisible(find.bySemanticsLabel('Remove'));
+    await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel('Remove'));
     await t.pumpAndSettle();
     await t.tap(find.text('Remove').last);

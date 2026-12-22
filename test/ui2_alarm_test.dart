@@ -183,7 +183,10 @@ void main() {
               now: now,
               onTest: () async {})));
       final button = find.text('Test the buzz');
-      await t.ensureVisible(button);
+      // The list is lazy: below the fold the button is not built yet.
+      await t.scrollUntilVisible(button, 200,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
       for (var i = 0; i < 3; i++) {
         await t.tap(button);
         await t.pump();
@@ -209,7 +212,10 @@ void main() {
               now: DateTime(2026, 8, 22, 9),
               onTest: () async {})));
       final button = find.text('Test the buzz');
-      await t.ensureVisible(button);
+      // The list is lazy: below the fold the button is not built yet.
+      await t.scrollUntilVisible(button, 200,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
       Future<void> step(int ms) async {
         for (var i = 0; i < ms ~/ 50; i++) {
           await t.pump(const Duration(milliseconds: 50));

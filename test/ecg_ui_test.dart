@@ -25,7 +25,7 @@ Future<void> _pump(
   Widget home, {
   bool reducedMotion = false,
 }) async {
-  t.view.physicalSize = const Size(1170, 2532);
+  t.view.physicalSize = const Size(1170, 3600);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(
@@ -516,7 +516,7 @@ void main() {
         expect(cfg.configured, isTrue, reason: 'precondition');
 
         final pushed = <String?>[];
-        t.view.physicalSize = const Size(1170, 2532);
+        t.view.physicalSize = const Size(1170, 3600);
         t.view.devicePixelRatio = 3;
         addTearDown(t.view.reset);
         await t.pumpWidget(
