@@ -251,18 +251,14 @@ void main() {
       expect(find.byType(ProfileHome), findsOneWidget);
       app.navigator.pop();
       await settleLiveGuide(t);
-      await _reveal(t, _press('Ask the coach'));
-      final chip = t.getRect(_press('Ask the coach'));
+      // A configured coach floats over Home: scrolling to the footer leaves
+      // it where it was, at the same size.
+      final fab = t.getRect(_press('Ask the coach'));
       await _reveal(
         t,
         find.widgetWithText(TextButton, 'Looking for something?'),
       );
-      final footer = t.getRect(
-        find.widgetWithText(TextButton, 'Looking for something?'),
-      );
-      final movedChip = t.getRect(_press('Ask the coach'));
-      expect(movedChip.bottom, lessThanOrEqualTo(footer.top));
-      expect(movedChip.size, chip.size);
+      expect(t.getRect(_press('Ask the coach')), fab);
       await t.tap(_press('Ask the coach'));
       await settleLiveGuide(t);
       expect(find.byType(CoachScreen), findsOneWidget);
