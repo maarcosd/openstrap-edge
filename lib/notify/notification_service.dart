@@ -408,22 +408,39 @@ class NotificationService {
 
   Future<bool> _requestPermission(Future<bool> Function()? request) async {
     bool granted;
-    if (request != null) {
-      granted = await request();
-    } else {
-      granted = true;
-      final ios = _plugin.resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin>();
-      if (ios != null) {
-        granted = await ios.requestPermissions(
-                alert: true, badge: true, sound: true) ??
-            false;
+    try {
+      if (request != null) {
+        granted = await request();
+      } else {
+        granted = true;
+        final ios = _plugin.resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>();
+        if (ios != null) {
+          granted = await ios.requestPermissions(
+                  alert: true, badge: true, sound: true) ??
+              false;
+        }
+        final android = _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        if (android != null) {
+          granted = await android.requestNotificationsPermission() ?? false;
+        }
       }
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      if (android != null) {
-        granted = await android.requestNotificationsPermission() ?? false;
-      }
+    } catch (_) {
+      // The Android request needs an Activity: the plugin reads its
+      // `mainActivity`, which is null whenever the retained engine runs with
+      // none attached — swiped from recents, or started headless by
+      // EdgeTrackingService (boot, companion presence, KeepAliveWorker). The
+      // NPE came back as a PlatformException and presentEvent swallowed it,
+      // so every emit from a caller on the default allowPrompt:true was
+      // dropped while the app was in the background — exactly when health
+      // exceptions, recovery-ready and step goals happen. Prompting there is
+      // impossible anyway; ask the OS, which needs no Activity. Only a grant is
+      // cached: a no from here is "could not ask", not the user's answer, and
+      // must not stop the next foreground call from prompting.
+      final live = await hasPermission();
+      if (live) _granted = true;
+      return live;
     }
     _granted = granted;
     return granted;

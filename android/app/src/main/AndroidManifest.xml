@@ -241,6 +241,27 @@
             </intent-filter>
         </receiver>
 
+        <!-- flutter_local_notifications: every zonedSchedule (check-in, medication,
+             weekly lookback, wind-down, water, no-alarm check, movement, AI briefs)
+             is an AlarmManager broadcast to ScheduledNotificationReceiver, and the
+             plugin's library manifest declares NEITHER receiver — the host app must.
+             Without this the alarm goes off, the broadcast resolves to nothing, and
+             no scheduled reminder ever reaches the shade. The boot receiver re-arms
+             pending schedules after a reboot or an app update. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Tasker integration: receive Broadcast intents from Tasker (or any app)
              to buzz the WHOOP strap. Exported with no manifest permission (a
              signature permission would block Tasker itself) — TaskerReceiver
