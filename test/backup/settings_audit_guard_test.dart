@@ -27,6 +27,8 @@ const _mustTravel = {
   'coach_use_apple', 'coach_use_chatgpt',
   // The person's own note for the coach chat.
   'coach_notes',
+  // The developer override of the coach's prompt: the user's own text.
+  'coach.system_prompt_v1',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',
   'ai_journal_enabled', 'ai_journal_min',
   // A user setting: the day boundary they chose travels with their habits.
