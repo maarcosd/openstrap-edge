@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart' show Locale, StringCharacters;
 
 import '../l10n/app_localizations.dart';
 import '../state/locale_controller.dart';
+import '../state/prefs.dart';
 
 const Map<String, String> _kLanguageNames = {
   'de': 'German',
@@ -60,6 +61,22 @@ String withLanguage(String prompt, String? code) {
   final d = languageDirective(code);
   return d.isEmpty ? prompt : '$prompt\n\n$d';
 }
+/// Developer override of [kCoachSystemPrompt] (Settings → Developer → Coach
+/// prompt). Empty or unset means the built-in prompt, so an app update's new
+/// prompt reaches everyone who never edited theirs.
+const String kCoachPromptPref = 'coach.system_prompt_v1';
+
+/// The coach's base prompt: the developer override, else the default.
+/// [coachSystemPrompt] adds the per-turn sections to it.
+String coachBasePrompt() {
+  final o = Prefs.getString(kCoachPromptPref, '');
+  return o.trim().isEmpty ? kCoachSystemPrompt : o;
+}
+
+/// Save [prompt] as the override; the default (or blank) clears it.
+void setCoachSystemPrompt(String prompt) => Prefs.setString(
+    kCoachPromptPref,
+    prompt.trim() == kCoachSystemPrompt.trim() ? '' : prompt);
 
 const String kCoachSystemPrompt = '''
 You are the OpenStrap coach, running inside the user's own app on their own
@@ -281,7 +298,7 @@ $notes
 String coachSystemPrompt(String today,
     {bool vitalsOnly = false, String? notes}) {
   final n = coachNotesForPrompt(notes);
-  return '$kCoachSystemPrompt'
+  return '${coachBasePrompt()}'
       '${vitalsOnly ? '\n# VITALS ONLY\n$kVitalsOnlyCoachRule' : ''}'
       '${n.isEmpty ? '' : _notesSection(n)}'
       '\n\nToday is $today (device-local date; all day-keyed data uses these '

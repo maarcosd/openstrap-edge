@@ -257,6 +257,9 @@ const _notComponents = {
   // Developer-only route: drives a live image transfer to the strap, so a
   // gallery case would start one.
   'FirmwareFlashScreen',
+  // Developer-only route: a full-screen editor over the stored coach prompt;
+  // its Save writes that override, so a sweep that taps it changes the coach.
+  'CoachPromptEditor',
   // Owns a live calibration routine: a ticker over the band's step stream and
   // phone pedometer reads, and it writes calibration rows when it finishes.
   'StepCalibrationScreen',
