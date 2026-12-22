@@ -42,6 +42,10 @@ void main() {
     _tallPhone(tester);
     await tester.pumpWidget(_wrap(
         const MoreSettingsView(version: '0.9.26 (57)', devMode: false)));
+    // Scroll to the bottom of the list first: the rows are built lazily, so
+    // an off-screen Developer group would read as absent even when it is on.
+    await tester.scrollUntilVisible(find.text('Version'), 300,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Component gallery'), findsNothing);
     expect(find.text('Developer'), findsNothing);
     // …and the row that reveals it says nothing about what it does.

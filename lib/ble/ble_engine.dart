@@ -1129,8 +1129,23 @@ class BleEngine {
     this.deriveDataStaleness = _defaultDeriveDataStaleness,
     this.isForegroundActive = _defaultIsForegroundActive,
     this.gen5DeepBuffersEnabled = _defaultGen5DeepBuffersDisabled,
+    this.shadowMode = _defaultShadowModeOff,
     this.onKeepAlive,
   });
+
+  /// Shadow mode (see `sync/shadow_mode.dart`): when true this engine never
+  /// REQUESTS a history transfer — INIT goes out without its drain request
+  /// and every in-session refresh is refused — while another client's
+  /// transfers on the same link are still banked, unacknowledged, through the
+  /// foreign path. Read at each claim, so a flip applies from the next one
+  /// without a reconnect. A task already running when it flips finishes
+  /// normally.
+  final bool Function() shadowMode;
+
+  static bool _defaultShadowModeOff() => false;
+
+  /// Shadow-mode refusals, for diagnostics.
+  int _shadowClaimsRefused = 0;
 
   /// Fired at the tail of every keep-alive tick (~[kKeepAliveIntervalSeconds]
   /// while connected). A thin hook so app-level periodic checks (Smart Wake
@@ -2882,6 +2897,8 @@ class BleEngine {
     'foreign_records_banked': _foreignRecordsBanked,
     'foreign_history_live': _foreignHistoryLive,
     'foreign_claims_deferred': _foreignClaimsDeferred,
+    'shadow_mode': shadowMode(),
+    'shadow_claims_refused': _shadowClaimsRefused,
     'foreign_rows_lost_at_shutdown': _foreignRowsLostAtShutdown,
     // Band-reboot signal — see CounterRegressionDetector. Observability only;
     // recovery already happens automatically at the DB layer.
@@ -3530,8 +3547,13 @@ class BleEngine {
     // client on this band is running; INIT then sends only its non-drain
     // packets, exactly like the clock deferral.
     final foreignLive = _foreignHistoryLive;
-    final drainOnInit = !_deferForClock && !foreignLive;
-    if (_deferForClock) {
+    final shadow = shadowMode();
+    final drainOnInit = !_deferForClock && !foreignLive && !shadow;
+    if (shadow) {
+      _shadowClaimsRefused++;
+      _log('[SYNC] INIT drain SKIPPED — shadow mode: this app only records '
+          'the other client\'s transfers on this band.');
+    } else if (_deferForClock) {
       _clockPausedOffloads++;
       _log(
         '[SYNC] INIT drain DEFERRED — phone clock appears wrong relative to '
@@ -4652,6 +4674,15 @@ class BleEngine {
     if (_ecgLeaseHeldFor(session)) {
       _log('[SYNC] refresh($reason) refused — the ECG owner holds the '
           'transport; history resumes after the reading.');
+      return false;
+    }
+    // Shadow mode: this app never starts a transfer. Checked before the
+    // foreign window so a deferral can't arm a retrigger that would only be
+    // refused here again.
+    if (shadowMode()) {
+      _shadowClaimsRefused++;
+      _log('[SYNC] refresh($reason) refused — shadow mode: this app only '
+          'records the other client\'s transfers on this band.');
       return false;
     }
     // Another client on this band is mid-transfer. Starting ours now would

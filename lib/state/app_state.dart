@@ -156,6 +156,7 @@ import '../sync/background_sync.dart'
     show checkSyncStaleness, loadPersistedAlarms;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
+import '../sync/shadow_mode.dart';
 import '../sync/ios_bg_task.dart';
 import '../sync/reset_gate.dart';
 import '../sync/ios_shortcut_sync.dart';
@@ -2772,6 +2773,7 @@ class AppState extends ChangeNotifier {
       // gate (see pauseForBackground/openSession); reusing it here costs
       // nothing new and keeps both signals consistent with each other.
       isForegroundActive: () => !_background,
+      shadowMode: shadowModeEnabled,
     );
     _bandHost = _newPrimaryBandHost();
     // Seed the engine's link-power state (issue #200). `setBackground` is
