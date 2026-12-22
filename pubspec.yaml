@@ -645,6 +645,11 @@ dependencies:
   # File picker for data imports (NOOP raw CSV, Edge .db backup, WHOOP export CSV).
   file_picker: ^8.1.6
 
+  # Photos for the coach chat (gallery or camera). Gallery goes through the
+  # system photo picker (PHPicker / Android Photo Picker), which needs no
+  # library permission; the camera is the system camera UI, not a controller.
+  image_picker: ^1.1.2
+
   # Apple Health (HealthKit, iOS) + Google Health Connect (Android) — export each
   # day's derived metrics to the platform health store.
   # >=12.0.0 is not optional: 11.1.1's `_alignValue` lists SLEEP_ASLEEP twice

@@ -171,7 +171,7 @@
 	<key>NSMotionUsageDescription</key>
 	<string>OpenStrap counts your daily steps from this iPhone's own motion chip, because a band on your wrist cannot tell walking from stirring a pot, and the phone in your pocket can. It reads step counts only — never your location or anything else the motion chip records — and only the last few days of them. Your steps stay on this device and are never uploaded.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>OpenStrap uses the camera to read the barcode on a food packet, so logging a meal does not mean typing its nutrition panel out by hand. It reads the barcode digits and nothing else — no photo is taken, kept, or sent anywhere.</string>
+	<string>OpenStrap uses the camera to read the barcode on a food packet, so logging a meal does not mean typing its nutrition panel out by hand. When scanning, it reads the barcode digits and nothing else. You can also take a photo to show the AI coach; that photo is sent only to the AI provider you set up, and only when you send it.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>OpenStrap writes your sleep, resting heart rate, HRV, respiratory rate, energy and workouts, and the weighings of a scale you have paired, into Apple Health.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
@@ -196,13 +196,13 @@
 	     shown to a user deciding about location access. -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>OpenStrap never needs always-on location and does not ask for it. It records your route only while a run, ride or walk is actively running — including when your screen is locked — and stops as soon as you finish. Your route stays on this device unless you send a workout to intervals.icu or export it.</string>
-	<!-- NSPhotoLibraryUsageDescription: not used by app code — import_screen.dart's
-	     only FilePicker call uses FileType.any (Files app / UIDocumentPicker),
-	     never .image/.media. file_picker's iOS podspec unconditionally bundles
-	     DKImagePickerController/PhotoGallery + DKPhotoGallery, which link
-	     PHPhotoLibrary APIs and trip the same ITMS-90683 static scan. -->
+	<!-- NSPhotoLibraryUsageDescription: the coach's photo button (coach.dart)
+	     uses image_picker, which on iOS 14+ goes through PHPickerViewController —
+	     no library permission prompt; the user hands over only what they pick.
+	     The key is still required: file_picker and image_picker both link
+	     PHPhotoLibrary APIs and trip the ITMS-90683 static scan. -->
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>OpenStrap does not access your photo library. This permission is linked by a dependency but unused — importing your own exported WHOOP data uses the Files app, not Photos.</string>
+	<string>OpenStrap never browses your photo library. Photos you choose to show the AI coach are sent only to the AI provider you set up, and only when you send them.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>OpenStrapAppGroupIdentifier</key>

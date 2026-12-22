@@ -136,14 +136,21 @@ class CoachItem {
   final ChartSpec? chart;
   /// Generic render spec ({type, title?, ...payload}) drawn by [CoachRender].
   final Map<String, dynamic>? render;
-  CoachItem.user(this.text) : kind = CoachItemKind.user, chart = null, render = null;
-  CoachItem.assistant(this.text) : kind = CoachItemKind.assistant, chart = null, render = null;
-  CoachItem.error(this.text) : kind = CoachItemKind.error, chart = null, render = null;
-  CoachItem.chart(this.chart) : kind = CoachItemKind.chart, text = null, render = null;
-  CoachItem.render(this.render) : kind = CoachItemKind.render, text = null, chart = null;
+  /// Photos the user attached to this turn (encoded image bytes). Saved as
+  /// base64 inside the transcript, not beside it, so deleting a chat deletes
+  /// its photos too.
+  final List<Uint8List>? images;
+  CoachItem.user(this.text, {this.images}) : kind = CoachItemKind.user, chart = null, render = null;
+  CoachItem.assistant(this.text) : kind = CoachItemKind.assistant, chart = null, render = null, images = null;
+  CoachItem.error(this.text) : kind = CoachItemKind.error, chart = null, render = null, images = null;
+  CoachItem.chart(this.chart) : kind = CoachItemKind.chart, text = null, render = null, images = null;
+  CoachItem.render(this.render) : kind = CoachItemKind.render, text = null, chart = null, images = null;
 
-  Map<String, dynamic> toJson() =>
-      {'kind': kind.name, 'text': text, 'chart': chart?.toJson(), 'render': render};
+  Map<String, dynamic> toJson() => {
+        'kind': kind.name, 'text': text, 'chart': chart?.toJson(), 'render': render,
+        if (images != null && images!.isNotEmpty)
+          'images': [for (final b in images!) base64Encode(b)],
+      };
 
   static CoachItem fromJson(Map<String, dynamic> j) {
     final k = j['kind'];
@@ -155,7 +162,13 @@ class CoachItem {
       return CoachItem.render((j['render'] as Map).cast<String, dynamic>());
     }
     final t = j['text']?.toString();
-    if (k == 'user') return CoachItem.user(t);
+    if (k == 'user') {
+      final imgs = j['images'];
+      return CoachItem.user(t,
+          images: imgs is List
+              ? [for (final b in imgs.whereType<String>()) base64Decode(b)]
+              : null);
+    }
     if (k == 'error') return CoachItem.error(t);
     return CoachItem.assistant(t);
   }
@@ -322,9 +335,68 @@ class CoachEngine {
       // Bytes, as the limit says and as the request size is checked: a
       // character count lets non-ASCII history through the trim and then
       // over kMaxRequestBytes.
-      n += utf8.encode(jsonEncode(m)).length;
+      // Photo bytes are bounded by [kMaxImages]/[kMaxImageBytes] and dropped
+      // at the end of their turn, so they don't count against this budget.
+      n += utf8.encode(jsonEncode(_withoutImageData(m))).length;
     }
     return n;
+  }
+
+  /// Max photos on one user turn, and max bytes (raw JPEG) per photo.
+  static const int kMaxImages = 4;
+  static const int kMaxImageBytes = 2 * 1024 * 1024;
+
+  /// The media type of [b] from its magic bytes, or null when it is not a
+  /// format every vision provider accepts. Pickers can hand back PNG or WebP
+  /// even when asked for a compressed photo, and providers reject a data URL
+  /// whose declared type doesn't match its bytes.
+  @visibleForTesting
+  static String? imageMimeOf(Uint8List b) {
+    bool at(int i, List<int> sig) =>
+        b.length >= i + sig.length &&
+        List.generate(sig.length, (k) => k).every((k) => b[i + k] == sig[k]);
+    if (at(0, [0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+    if (at(0, [0x89, 0x50, 0x4E, 0x47])) return 'image/png';
+    if (at(0, [0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+    if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) {
+      return 'image/webp';
+    }
+    return null;
+  }
+
+  /// What a photo becomes in the history once its turn is over.
+  static const String _kDroppedImage =
+      '(the user attached a photo here; it is no longer available)';
+
+  /// [v] with every inline image (`data:image/…` URL) emptied, for measuring
+  /// the health-data part of a message or request against its size limits.
+  static Object? _withoutImageData(Object? v) {
+    if (v is String) return v.startsWith('data:image/') ? '' : v;
+    if (v is Map) return v.map((k, e) => MapEntry(k, _withoutImageData(e)));
+    if (v is List) return v.map(_withoutImageData).toList();
+    return v;
+  }
+
+  /// Replace every photo in the history with a text stub.
+  // ponytail: a photo is only visible to the model during the turn it was sent
+  // in, which keeps every later request (and the saved history) small. A
+  // follow-up about the photo relies on the coach's own earlier answer; keep
+  // the last N photos attached instead if that proves too forgetful.
+  void _dropImages() {
+    for (var i = 0; i < _history.length; i++) {
+      final content = _history[i]['content'];
+      if (content is! List) continue;
+      _history[i] = {
+        ..._history[i],
+        'content': [
+          for (final part in content)
+            if (part is Map && part['type'] == 'image_url')
+              {'type': 'text', 'text': _kDroppedImage}
+            else
+              part,
+        ],
+      };
+    }
   }
 
   /// Bound the resent history in bytes, dropping WHOLE turns from the oldest
@@ -676,7 +748,10 @@ class CoachEngine {
     for (final it in transcript) {
       if (it.kind != CoachItemKind.user) continue;
       final t = (it.text ?? '').trim();
-      if (t.isEmpty) continue;
+      if (t.isEmpty) {
+        if (it.images?.isNotEmpty ?? false) return 'Photo';
+        continue;
+      }
       return t.length > 40 ? '${t.substring(0, 40)}…' : t;
     }
     return 'New chat';
@@ -746,16 +821,31 @@ class CoachEngine {
   /// Run one user turn. Emits items via [onItem]; reports the current tool via
   /// [onStatus]; asks the user to confirm writes via [confirm] (returns true to
   /// proceed). Returns when the model produces its final answer (or hits the cap).
+  ///
+  /// [images] are JPEG bytes attached to this turn (at most [kMaxImages], each
+  /// at most [kMaxImageBytes]); the model sees them for this turn only.
   Future<void> send(
     String userText, {
+    List<Uint8List> images = const [],
     required void Function(CoachItem) onItem,
     required void Function(String?) onStatus,
     required Future<bool> Function(ActionRequest) confirm,
   }) async {
+    if (images.length > kMaxImages) {
+      throw CoachException('Attach at most $kMaxImages photos at a time.');
+    }
+    if (images.any((b) => b.length > kMaxImageBytes)) {
+      throw CoachException('That photo is too large to send.');
+    }
+    if (images.any((b) => imageMimeOf(b) == null)) {
+      throw CoachException('Only JPEG, PNG, WebP or GIF photos can be sent.');
+    }
     _sending++;
     try {
-      await _send(userText, onItem: onItem, onStatus: onStatus, confirm: confirm);
+      await _send(userText,
+          images: images, onItem: onItem, onStatus: onStatus, confirm: confirm);
     } finally {
+      _dropImages();
       _sending--;
       if (_sending == 0 && _disposeRequested) dispose();
     }
@@ -763,13 +853,24 @@ class CoachEngine {
 
   Future<void> _send(
     String userText, {
+    required List<Uint8List> images,
     required void Function(CoachItem) onItem,
     required void Function(String?) onStatus,
     required Future<bool> Function(ActionRequest) confirm,
   }) async {
     void emit(CoachItem it) { transcript.add(it); onItem(it); }
-    emit(CoachItem.user(userText));
-    _history.add({'role': 'user', 'content': userText});
+    emit(CoachItem.user(userText, images: images.isEmpty ? null : images));
+    _history.add({
+      'role': 'user',
+      // Chat Completions content parts; CoachResponses maps them to its own.
+      'content': images.isEmpty
+          ? userText
+          : [
+              if (userText.isNotEmpty) {'type': 'text', 'text': userText},
+              for (final b in images)
+                {'type': 'image_url', 'image_url': {'url': 'data:${imageMimeOf(b)};base64,${base64Encode(b)}'}},
+            ],
+    });
 
     const maxIters = 10;
     for (var i = 0; i < maxIters; i++) {
@@ -990,8 +1091,11 @@ class CoachEngine {
       // FAIL-CLOSED size ceiling. Nothing leaves the device until this passes —
       // the request is never truncated and silently sent, it is refused, so a
       // runaway tool loop cannot ship the health database to a third party.
+      // Attached photos are bounded separately (see [send]); this limit is on
+      // everything else, which is what a tool loop can grow.
       final payload = jsonEncode(body);
-      final payloadBytes = utf8.encode(payload).length;
+      final payloadBytes =
+          utf8.encode(jsonEncode(_withoutImageData(body))).length;
       if (payloadBytes > kMaxRequestBytes) {
         throw CoachException(
           'That question pulled in too much data '

@@ -44,7 +44,10 @@ class CoachResponses {
       if (role != 'assistant' ||
           (content is String && content.isNotEmpty) ||
           content is List) {
-        input.add({'role': role, 'content': content ?? ''});
+        input.add({
+          'role': role,
+          'content': content is List ? _inputParts(content) : content ?? '',
+        });
       }
       for (final call in _maps(message['tool_calls'] ?? const [])) {
         final function = call['function'];
@@ -74,6 +77,19 @@ class CoachResponses {
       if (body['tool_choice'] != null) 'tool_choice': body['tool_choice'],
     };
   }
+
+  /// Chat Completions content parts (text / image_url) as Responses input parts.
+  static List<Map<String, dynamic>> _inputParts(List content) => [
+        for (final part in _maps(content))
+          switch (part['type']) {
+            'text' => {'type': 'input_text', 'text': part['text'] ?? ''},
+            'image_url' => {
+                'type': 'input_image',
+                'image_url': (part['image_url'] as Map?)?['url'],
+              },
+            _ => throw const FormatException('Unsupported message content.'),
+          },
+      ];
 
   static Map<String, dynamic> _functionTool(Map tool) {
     final function = tool['function'];
