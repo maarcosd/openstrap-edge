@@ -107,8 +107,9 @@ anything.
 - **A barcode you have scanned before is answered from your own phone.** The
   App keeps a local copy of what it has fetched, so re-scanning the same packet
   asks nobody anything.
-- **The camera reads digits and nothing else.** No photo is taken, stored or
-  sent. Declining camera access leaves the rest of the food log working.
+- **The scanner reads digits and nothing else.** Scanning a barcode takes,
+  stores and sends no photo. Declining camera access leaves the rest of the
+  food log working.
 - **Everything still works with it off.** Typing the numbers off the pack was
   always the way in and still is.
 
@@ -244,6 +245,12 @@ configure:
   (Anthropic) API, the same coach requests, and the model list when you tap
   List models, go to the Messages endpoint at the address you entered, with
   your key sent to that address only.
+  You can also attach photos to a coach message, taken with the camera or
+  picked from your library through the system photo picker (the App never
+  browses your library). A photo is sent only to the AI provider you set up,
+  only with the message you attach it to, and is not resent with later
+  messages. It is kept inside that chat's saved history on your device, and
+  deleting the chat deletes it. Apple's on-device model takes no photos.
 - **Health app integration** — if you enable it, the App can write derived
   daily metrics to Apple Health or Google Health Connect, which are controlled
   by your device's own OS-level health app, not by us. The App can also *read*

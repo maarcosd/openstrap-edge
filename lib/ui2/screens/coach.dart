@@ -23,8 +23,10 @@ import '../../data/db.dart';
 import '../../l10n/display_text.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException, Uint8List;
 import '../../coach/coach_apple.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -131,6 +133,9 @@ class _CoachScreenState extends State<CoachScreen> {
   // One widget per transcript item, so status ticks do not re-parse old bubbles.
   final Map<CoachItem, Widget> _bubbles = Map.identity();
 
+  /// Photos picked for the next message, not yet sent.
+  final List<Uint8List> _photos = [];
+
   static List<String> _starters(BuildContext c) {
     final l = AppLocalizations.of(c);
     // Apple's on-device model answers from the last two weeks and cannot
@@ -220,9 +225,13 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _send(String text) async {
     final t = text.trim();
     final engine = _engine;
-    if (t.isEmpty || _busy || engine == null) return;
+    if ((t.isEmpty && _photos.isEmpty) || _busy || engine == null) return;
+    final photos = List<Uint8List>.of(_photos);
     _input.clear();
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _photos.clear();
+    });
     // Read before the await: `send` can outlive this screen.
     final app = context.read<AppState>();
     var wrote = false;
@@ -231,6 +240,7 @@ class _CoachScreenState extends State<CoachScreen> {
       // the user has popped the screen.
       await engine.send(
         t,
+        images: photos,
         onItem: (it) {
           if (!mounted) return;
           setState(() => _items.add(it));
@@ -278,6 +288,68 @@ class _CoachScreenState extends State<CoachScreen> {
       // marked or added, a day rated — and they are armed ahead of time.
       if (wrote) await app.refreshAiReminders();
       _scrollDown();
+    }
+  }
+
+  /// Pick photos for the next message, from the camera or the library.
+  ///
+  /// Downscaled by the picker itself: vision models resize anything past
+  /// ~1.5k px on the long edge anyway, and a full-resolution photo would only
+  /// cost upload time and the provider's image tokens.
+  // Fork-local, English only: not in the .arb files.
+  Future<void> _pickPhotos() async {
+    final room = CoachEngine.kMaxImages - _photos.length;
+    if (_busy || room <= 0) return;
+    final p = P.of(context);
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: p.card,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _MenuRow(LucideIcons.camera, 'Take a photo',
+                  onTap: () => Navigator.of(sheet).pop(ImageSource.camera)),
+              _MenuRow(LucideIcons.images, 'Choose from library',
+                  sub: 'Up to $room',
+                  onTap: () => Navigator.of(sheet).pop(ImageSource.gallery)),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    const maxSide = 1568.0, quality = 85;
+    final picker = ImagePicker();
+    try {
+      // pickMultiImage rejects a limit below 2.
+      final files = source == ImageSource.camera || room == 1
+          ? [
+              ?await picker.pickImage(
+                  source: source,
+                  maxWidth: maxSide,
+                  maxHeight: maxSide,
+                  imageQuality: quality),
+            ]
+          : await picker.pickMultiImage(
+              maxWidth: maxSide,
+              maxHeight: maxSide,
+              imageQuality: quality,
+              limit: room);
+      final bytes = [for (final f in files.take(room)) await f.readAsBytes()];
+      if (!mounted || bytes.isEmpty) return;
+      setState(() => _photos.addAll(bytes));
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.code.contains('access_denied')
+            ? 'OpenStrap needs camera or photo access for that — allow it in '
+                'Settings.'
+            : 'Could not get that photo.'),
+      ));
     }
   }
 
@@ -716,9 +788,71 @@ class _CoachScreenState extends State<CoachScreen> {
       S.x4,
       S.x3,
     ),
-    child: Row(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_photos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: S.x2),
+            child: Wrap(
+              spacing: S.x2,
+              runSpacing: S.x2,
+              children: [
+                for (final (i, b) in _photos.indexed)
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      _Photo(b, size: 64),
+                      Positioned(
+                        top: -6,
+                        right: -6,
+                        child: Pressable(
+                          semanticLabel: 'Remove photo ${i + 1}',
+                          onTap: _busy
+                              ? null
+                              : () => setState(() => _photos.removeAt(i)),
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: p.card2,
+                              border: Border.all(color: p.line),
+                            ),
+                            child: Icon(LucideIcons.x, size: 12, color: p.ink2),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        // Apple's on-device model reads text only.
+        if (!c.watch<CoachConfig>().usesApple) ...[
+          Pressable(
+            semanticLabel: 'Add a photo',
+            onTap: _busy || _photos.length >= CoachEngine.kMaxImages
+                ? null
+                : _pickPhotos,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(
+                LucideIcons.imagePlus,
+                size: 20,
+                color: _busy || _photos.length >= CoachEngine.kMaxImages
+                    ? p.ink3
+                    : p.ink2,
+              ),
+            ),
+          ),
+          const SizedBox(width: S.x1),
+        ],
         Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(
@@ -772,8 +906,36 @@ class _CoachScreenState extends State<CoachScreen> {
         ),
       ],
     ),
+      ],
+    ),
   );
   }
+}
+
+/// One attached photo, cropped square. The bytes are the same instance across
+/// rebuilds (they live on the [CoachItem]), so the decoded image stays cached.
+class _Photo extends StatelessWidget {
+  final Uint8List bytes;
+  final double size;
+  const _Photo(this.bytes, {required this.size});
+
+  @override
+  Widget build(BuildContext c) => ClipRRect(
+        borderRadius: R.rMd,
+        child: Image.memory(
+          bytes,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(c)).round(),
+          semanticLabel: 'Attached photo',
+          errorBuilder: (_, _, _) => SizedBox(
+            width: size,
+            height: size,
+            child: Icon(LucideIcons.imageOff, color: P.of(c).ink3),
+          ),
+        ),
+      );
 }
 
 /// One transcript entry. The user's turn is a soft bubble; the answer is the
@@ -800,9 +962,28 @@ class _Bubble extends StatelessWidget {
               color: p.wash(kCoachAccent),
               borderRadius: R.rLg,
             ),
-            child: Text(
-              item.text ?? '',
-              style: F.body.copyWith(color: p.ink, height: 1.4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item.images?.isNotEmpty ?? false)
+                  Wrap(
+                    spacing: S.x2,
+                    runSpacing: S.x2,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      for (final b in item.images!) _Photo(b, size: 120),
+                    ],
+                  ),
+                if ((item.text ?? '').isNotEmpty) ...[
+                  if (item.images?.isNotEmpty ?? false)
+                    const SizedBox(height: S.x2),
+                  Text(
+                    item.text!,
+                    style: F.body.copyWith(color: p.ink, height: 1.4),
+                  ),
+                ],
+              ],
             ),
           ),
         );

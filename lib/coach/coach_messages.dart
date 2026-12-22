@@ -152,7 +152,11 @@ class CoachMessages {
   static List<Map<String, dynamic>> _blocks(Object? content) {
     if (content is List) {
       return [
-        for (final block in _maps(content)) block.cast<String, dynamic>(),
+        for (final block in _maps(content))
+          if (block['type'] == 'image_url')
+            _image((block['image_url'] as Map?)?['url'])
+          else
+            block.cast<String, dynamic>(),
       ];
     }
     final text = _text(content);
@@ -161,6 +165,20 @@ class CoachMessages {
         : [
             {'type': 'text', 'text': text},
           ];
+  }
+
+  /// A photo the engine attached as a Chat Completions `data:` URL, as a
+  /// Messages base64 image block.
+  static Map<String, dynamic> _image(Object? url) {
+    final m = url is String
+        ? RegExp(r'^data:(image/[a-z]+);base64,(.*)$', dotAll: true)
+            .firstMatch(url)
+        : null;
+    if (m == null) throw const FormatException('Unsupported image content.');
+    return {
+      'type': 'image',
+      'source': {'type': 'base64', 'media_type': m[1], 'data': m[2]},
+    };
   }
 
   static String _text(Object? content) {
