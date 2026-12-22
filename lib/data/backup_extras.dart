@@ -47,6 +47,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
   'hr_alert.last_fired_ms': 'a presented-alert time from the old phone; '
       'restoring it silences the first alert here',
+  'shadow_mode_v1': 'whether the official app shares the band on this phone; '
+      'restored elsewhere it would stop this app draining the band',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
