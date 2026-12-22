@@ -7,7 +7,10 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.content.res.ColorStateList
 import android.graphics.RectF
+import android.os.Build
+import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 
 /**
@@ -31,6 +34,8 @@ internal object StrapWidgets {
     // `P.ink` numerals and `P.ink3` captions.
     class Pal(
         val bgRes: Int,
+        /** Tint over [bgRes] (Android 12+ hero colour), or null to draw it as is. */
+        val bgTint: Int?,
         val ink: Int,
         val ink2: Int,
         val inkMuted: Int,
@@ -50,14 +55,14 @@ internal object StrapWidgets {
     // `_RingState.arc` / `.ink` in home_screen.dart). Recomputing these means
     // running P.on's binary search, not eyeballing a hex.
     private val LIGHT = Pal(
-        R.drawable.widget_bg_paper,
+        R.drawable.widget_bg_paper, null,
         0xFF0F172A.toInt(), 0xFF475569.toInt(), 0xFF627188.toInt(), 0xFFE2E8F0.toInt(),
         0xFF1A7A48.toInt(), 0xFFA5521D.toInt(), 0xFFB9393E.toInt(),
         0xFF2F66C0.toInt(), 0xFF734FCF.toInt(),
         0xFFFFFFFF.toInt(),
     )
     private val DARK = Pal(
-        R.drawable.widget_bg_char,
+        R.drawable.widget_bg_char, null,
         0xFFF1F5F9.toInt(), 0xFF94A3B8.toInt(), 0xFF7F8DA0.toInt(), 0xFF232D3B.toInt(),
         0xFF22C55E.toInt(), 0xFFF87E28.toInt(), 0xFFF07374.toInt(),
         0xFF689EF7.toInt(), 0xFFA988F7.toInt(),
@@ -119,8 +124,36 @@ internal object StrapWidgets {
 
     /// The app mirrors its in-app appearance into `theme_dark` (see
     /// WidgetService.setThemeDark) — same source of truth as the iOS widgets.
-    fun pal(prefs: SharedPreferences): Pal =
-        if (prefs.getBoolean("theme_dark", false)) DARK else LIGHT
+    ///
+    /// On Android 12+ the app also publishes its hero card's colours
+    /// (`WidgetService.widgetPalette`, keys `pal_*`), generated from the
+    /// wallpaper's accent and already contrast-solved, so the widget is that
+    /// card on the home screen. Before the first push, or on older Android
+    /// (no wallpaper colour, no remotable background tint), the built-in
+    /// palette below.
+    fun pal(prefs: SharedPreferences): Pal {
+        val fixed = if (prefs.getBoolean("theme_dark", false)) DARK else LIGHT
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !prefs.contains("pal_bg")) return fixed
+        fun c(key: String, def: Int) = readLong(prefs, key, def.toLong()).toInt()
+        return Pal(
+            R.drawable.widget_bg_tonal, c("pal_bg", 0),
+            c("pal_ink", fixed.ink), c("pal_ink2", fixed.ink2), c("pal_ink3", fixed.inkMuted),
+            c("pal_track", fixed.track),
+            c("pal_good", fixed.good), c("pal_warn", fixed.warn), c("pal_bad", fixed.bad),
+            c("pal_sleep", fixed.sleep), c("pal_move", fixed.move),
+            // The tinted background is the card.
+            card = c("pal_bg", fixed.card),
+        )
+    }
+
+    /** Paint a widget's root surface in [pal]. */
+    fun background(views: RemoteViews, pal: Pal) {
+        views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
+        val tint = pal.bgTint
+        if (tint != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(R.id.widget_root, "setBackgroundTintList", ColorStateList.valueOf(tint))
+        }
+    }
 
     // ── home_widget snapshot readers ─────────────────────────────────────────
     // home_widget's Android store isn't type-stable across Dart types: Dart ints

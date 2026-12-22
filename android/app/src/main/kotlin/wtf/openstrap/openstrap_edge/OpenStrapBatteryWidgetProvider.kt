@@ -79,7 +79,7 @@ class OpenStrapBatteryWidgetProvider : HomeWidgetProvider() {
         }
 
         val views = RemoteViews(context.packageName, R.layout.widget_band_battery)
-        views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
+        StrapWidgets.background(views, pal)
         views.setOnClickPendingIntent(R.id.widget_root, w.openAppIntent(context))
         views.setImageViewBitmap(
             R.id.ring_batt,

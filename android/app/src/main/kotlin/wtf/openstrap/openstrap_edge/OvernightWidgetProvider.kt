@@ -77,7 +77,7 @@ class OvernightWidgetProvider : HomeWidgetProvider() {
                 setTextColor(R.id.foot, pal.inkMuted)
             }
         }
-        views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
+        StrapWidgets.background(views, pal)
         views.setOnClickPendingIntent(R.id.widget_root, w.openAppIntent(context))
         for (id in appWidgetIds) appWidgetManager.updateAppWidget(id, views)
     }
