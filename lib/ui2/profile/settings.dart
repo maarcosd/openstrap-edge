@@ -58,6 +58,7 @@ import 'profile.dart';
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
 import '../../sync/shadow_mode.dart';
+import 'coach_prompt_editor.dart';
 import '../activity/tiles.dart'
     show liveMapOn, setLiveMapOn, setWorkoutMapOn, workoutMapOn;
 
@@ -335,6 +336,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onVersionTap: _tapVersion,
       onToggleDev: () => _setDev(false),
       onGallery: () => goto(c, const GalleryScreen()),
+      onCoachPrompt: () => goto(c, const CoachPromptEditor()),
       units: (units.system == UnitSystem.imperial
               ? l?.settingsUnitsImperial
               : l?.settingsUnitsMetric) ??
@@ -1002,7 +1004,7 @@ class MoreSettingsView extends StatelessWidget {
   /// a feature: nothing in it is for anyone who has not deliberately asked.
   final bool devMode;
 
-  final VoidCallback? onVersionTap, onToggleDev, onGallery;
+  final VoidCallback? onVersionTap, onToggleDev, onGallery, onCoachPrompt;
 
   /// Which page this is; null draws every group.
   final SettingsSection? section;
@@ -1091,6 +1093,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onVersionTap,
     this.onToggleDev,
     this.onGallery,
+    this.onCoachPrompt,
     this.onEditProfile,
     this.onAlarm,
     this.hasBand = true,
@@ -1548,6 +1551,11 @@ class MoreSettingsView extends StatelessWidget {
                             'Every component, at any text scale, in either '
                                 'theme',
                         onTap: onGallery),
+                    // Fork-local, English only: not in the .arb files.
+                    SetRow(LucideIcons.messageSquareCode, C.purple,
+                        'Coach prompt',
+                        sub: 'The system prompt the AI coach is sent',
+                        onTap: onCoachPrompt),
                     SetRow(LucideIcons.code, C.n500,
                         l?.settingsDeveloperModeRowTitle ?? 'Developer mode',
                         value: on, chevron: false, onTap: onToggleDev),
