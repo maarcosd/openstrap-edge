@@ -8,6 +8,24 @@
 // and the laws — which are the difference between a health app and a chatbot
 // with a database.
 
+import '../state/prefs.dart';
+
+/// Developer override of [kCoachSystemPrompt] (Settings → Developer → Coach
+/// prompt). Empty or unset means the built-in prompt, so an app update's new
+/// prompt reaches everyone who never edited theirs.
+const String kCoachPromptPref = 'coach.system_prompt_v1';
+
+/// The system prompt the coach sends: the developer override, else the default.
+String coachSystemPrompt() {
+  final o = Prefs.getString(kCoachPromptPref, '');
+  return o.trim().isEmpty ? kCoachSystemPrompt : o;
+}
+
+/// Save [prompt] as the override; the default (or blank) clears it.
+void setCoachSystemPrompt(String prompt) => Prefs.setString(
+    kCoachPromptPref,
+    prompt.trim() == kCoachSystemPrompt.trim() ? '' : prompt);
+
 const String kCoachSystemPrompt = '''
 You are the OpenStrap coach, running inside the user's own app on their own
 device, reading their own data. You can read every derived metric, their food
