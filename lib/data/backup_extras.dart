@@ -126,6 +126,7 @@ const Map<String, String> kPrefTypes = {
   'band.strap_name': 'string',
   'clock_format': 'string',
   'coach_api': 'string',
+  'coach.system_prompt_v1': 'string',
   'coach_model': 'string',
   'coach_timeout_seconds': 'int',
   'coach_use_apple': 'bool',
