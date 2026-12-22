@@ -104,7 +104,7 @@ class OpenStrapWidgetProvider : HomeWidgetProvider() {
         val dialDp = if (small) 30 else 44
         val strokeDp = if (small) 4.5f else 6f
         val views = RemoteViews(context.packageName, layout)
-        views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
+        StrapWidgets.background(views, pal)
         views.setOnClickPendingIntent(R.id.widget_root, w.openAppIntent(context))
 
         // Recovery wears its band's colour (from the published tier — the
@@ -155,7 +155,7 @@ class OpenStrapWidgetProvider : HomeWidgetProvider() {
 
     private fun buildNoData(context: Context, pal: StrapWidgets.Pal): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_openstrap_nodata)
-        views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
+        StrapWidgets.background(views, pal)
         views.setOnClickPendingIntent(R.id.widget_root, StrapWidgets.openAppIntent(context))
         views.setTextColor(R.id.nodata_title, pal.ink)
         views.setTextColor(R.id.nodata_body, pal.inkMuted)

@@ -9,7 +9,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Color, Locale;
+import '../ui2/theme.dart' show C, P;
 
 import '../data/day_label.dart' show calendarDaysBetween;
 import '../l10n/app_localizations.dart';
@@ -500,10 +501,17 @@ class WidgetService {
   /// (Ember on Paper vs Char) so those native surfaces match — including when the
   /// user overrides the OS in-app. Reloads the home widget immediately; the Live
   /// Activity picks it up on its next (frequent) content-state update.
-  static Future<void> setThemeDark(bool dark) async {
+  ///
+  /// [seed] is the app's Material You seed (the wallpaper's accent on Android
+  /// 12+, null for the app's green). The Android widgets paint the hero card's
+  /// colours from it: see [widgetPalette].
+  static Future<void> setThemeDark(bool dark, {Color? seed}) async {
     try {
       await init();
       await HomeWidget.saveWidgetData<bool>('theme_dark', dark);
+      for (final e in widgetPalette(dark, seed).entries) {
+        await HomeWidget.saveWidgetData<int>(e.key, e.value);
+      }
       await _reloadSnapshotWidgets();
       // The battery widget shares the Ember/Char surface — retheme it too.
       await HomeWidget.updateWidget(
@@ -514,6 +522,29 @@ class WidgetService {
     } catch (_) {
       /* widgets unavailable — ignore */
     }
+  }
+
+  /// The colours a home-screen widget paints, ARGB: the app's hero card
+  /// (`HeroSurface`) for [dark] and [seed], so a widget reads as that card
+  /// taken out of the app. Every accent is the same contrast-solved `P.on`
+  /// the rings use in the app, measured on this tinted card rather than on
+  /// a plain one. Android 12+ reads them (`StrapWidgets.pal`); earlier
+  /// Android, with no wallpaper colour, keeps its built-in palette.
+  @visibleForTesting
+  static Map<String, int> widgetPalette(bool dark, Color? seed) {
+    final p = P.from(P.hero(P.seeded(dark, seed ?? C.green)));
+    return {
+      'pal_bg': p.card,
+      'pal_ink': p.ink,
+      'pal_ink2': p.ink2,
+      'pal_ink3': p.ink3,
+      'pal_track': p.track,
+      'pal_good': p.on(C.green),
+      'pal_warn': p.on(C.orange),
+      'pal_bad': p.on(C.red),
+      'pal_sleep': p.on(C.blue),
+      'pal_move': p.on(C.purple),
+    }.map((k, v) => MapEntry(k, v.toARGB32()));
   }
 
   /// Sets `end_session` back after a Finish whose stop failed, so the next

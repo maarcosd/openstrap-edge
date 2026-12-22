@@ -101,6 +101,7 @@ class ThemeController extends ChangeNotifier {
     }
     if (next == _seed) return;
     _seed = next;
+    WidgetService.setThemeDark(isDark, seed: _seed);
     _applySystemChrome();
     notifyListeners();
   }
@@ -144,7 +145,7 @@ class ThemeController extends ChangeNotifier {
   void _applyActive() {
     AppColors.active = isDark ? kDarkPalette : kLightPalette;
     // Keep the iOS widget + Live Activity in the same mode (best-effort).
-    WidgetService.setThemeDark(isDark);
+    WidgetService.setThemeDark(isDark, seed: _seed);
   }
 
   void _applySystemChrome() {
