@@ -3365,8 +3365,8 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
           ),
           const SizedBox(width: S.x3),
-          // The coach moved to its own chip under the plan, and Profile is the
-          // same avatar every tab carries.
+          // The coach is the floating button (or a set-up chip under the
+          // plan), and Profile is the same avatar every tab carries.
           const ProfileAvatar(accent: C.domHome),
         ],
             ),
@@ -3585,8 +3585,8 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: S.x3),
           alarmDoor(c, a.$1, a.$2),
         ],
-      // The coach, set up or not, on every ordinary or bare today.
-      if (isToday) ...[
+      // Set-up prompt only: a configured coach is the floating button.
+      if (isToday && !coachReady(c)) ...[
         const SizedBox(height: S.x4),
         coachChip(c)],
       // The Today guide starts on the strain ring, which a bare past day does not draw.
@@ -3662,10 +3662,17 @@ class _HomeScreenState extends State<HomeScreen>
     onRetry: () => _model.refresh(LoadCause.retry),
   );
 
+  // The coach floats over the bottom-right of the list, just above the tab bar,
+  // once it is set up; before that the "Set up the coach" chip stays in the
+  // list. [pad]'s bottom inset leaves room for it at the end of the scroll.
   Widget _refreshable(Widget list) => LoadingStatus(pending: _model.loading,
       failed: _model.failed, query: _day ?? todayLabel(widget.now),
       userInitiated: _model.cause.requested, label: 'Today',
-      child: RefreshIndicator(onRefresh: _pullToSync, child: list));
+      child: Stack(children: [
+        RefreshIndicator(onRefresh: _pullToSync, child: list),
+        if (coachReady(context))
+          const Positioned(right: S.x4, bottom: S.x4, child: _CoachFab()),
+      ]));
 
   Future<void> _pullToSync() async {
     AppState? app;
@@ -4251,4 +4258,28 @@ Widget coachChip(BuildContext c) {
       ),
     ),
   );
+}
+
+/// The coach's floating button on Home: one round, always-reachable door.
+class _CoachFab extends StatelessWidget {
+  const _CoachFab();
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      semanticLabel: AppLocalizations.of(c)?.homeAskCoach ?? 'Ask the coach',
+      onTap: () => go(c, const CoachScreen()),
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: p.fill(kCoachAccent),
+          boxShadow: p.el(2),
+        ),
+        child: Icon(LucideIcons.sparkles, size: 24, color: p.inkOnFill),
+      ),
+    );
+  }
 }
